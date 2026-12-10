@@ -93,5 +93,6 @@
       "step": "after",
       "result": "northwind 0.00 / printhouse 0.40 / cargoco 0.40 tUSD8: UNCHANGED; agent paid 0.000174384 tQDAY gas"
     }
-  ]
+  ],
+  "revokeTx": "0xa275958adebb9f11e18a30913a3ed2d693b89efff7f6a9649b23253d3862199c"
 }

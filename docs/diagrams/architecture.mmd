@@ -1,0 +1,17 @@
+flowchart LR
+  subgraph Businesses
+    N[Northwind]
+    P[PrintHouse]
+    C[CargoCo]
+  end
+  N & P & C -->|own| ACC[NettAccount<br/>ERC-4337 v0.7]
+  ACC -->|grants| SK[Session key<br/>settle only, capped, revocable]
+  SK -->|signs UserOp| AG[Nett agent<br/>deterministic TypeScript, no LLM]
+  AG -->|eth_sendUserOperation| BU[Bundler<br/>rundler v0.7]
+  BU -->|handleOps| EP[EntryPoint v0.7]
+  EP -->|validateUserOp, then execute| ACC
+  ACC -->|settle| CH[ClearingHouse]
+  CH -->|markSettled| IB[InvoiceBook]
+  CH -->|accountOf, isAllowed| BR[BusinessRegistry]
+  CH -->|transferFrom payer to payees| T[tUSD8]
+  AG -.->|reads InvoiceRegistered logs| IB

@@ -38,7 +38,7 @@ Nett settles the loop with one payment of 0.40 from Northwind, split 0.20 to Pri
 | Any time | Calls `revokeSessionKey` if anything looks wrong. The next op is refused with `SessionRevoked` | Stops at once. A retry of a settled batch reverts `AlreadySettled` |
 | Month end | Imports `runs/<utc>/audit.csv` (one row per step, with the tx hash) into the books, and keeps `receipt.json` as evidence | Writes both files on every run |
 
-Today the invoices come in through the agent CLI (`seed` for the demo set). Importing from an accounting tool's CSV export is on the mainnet path below.
+Invoices come in as a CSV export from the accounting tool (`invoice_id, debtor, creditor, amount, due_date`; see [examples/invoices.csv](examples/invoices.csv)). `nett-agent import` checks every row first (unknown business, bad amount, bad date, duplicate id: the row is refused with its line number), then registers the good rows co-signed by both parties. Importing the same file twice registers nothing new. The web page has an Import CSV preview that runs the same checks in the browser and writes nothing.
 
 ## What the agent can and cannot do
 
@@ -56,7 +56,7 @@ Details and the test that proves each row: [docs/SAFETY.md](docs/SAFETY.md).
 The agent's own key tried three forbidden calls. Each was mined and reverted on Aevum testnet, and no tUSD8 moved:
 - Over the 0.50 cap: [0x031c0213…cd55](https://explorer-test.qday.info/tx/0x031c0213d3c9f00815cae915e6319379a53f2b4bd2cd2f0688dd72de35a0cd55), `CapExceeded`
 - Pay a stranger directly: [0xab5b828c…4636](https://explorer-test.qday.info/tx/0xab5b828c644f6af2d9a3386a9e29b9ab9797d7bc51039ef87aa791c132bb4636), `WrongTarget`
-- Use a revoked key: [0x69d8737a…6c55](https://explorer-test.qday.info/tx/0x69d8737ab6cc15d3a38e588c11ea747f3f68cd5208a07707f135c02c36e76c55), `SessionRevoked`
+- Use a revoked key: the owner revokes in [0xa275958a…199c](https://explorer-test.qday.info/tx/0xa275958adebb9f11e18a30913a3ed2d693b89efff7f6a9649b23253d3862199c), then the agent's op is refused in [0x69d8737a…6c55](https://explorer-test.qday.info/tx/0x69d8737ab6cc15d3a38e588c11ea747f3f68cd5208a07707f135c02c36e76c55), `SessionRevoked`
 
 To reproduce:
 - `AGENT_PK=... pnpm --filter @nett/agent attack-onchain` writes runs/<UTC>-attack-onchain/receipt.json + audit.csv.
@@ -73,50 +73,9 @@ All contracts below are live on Aevum testnet. The web app falls back to a label
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph Businesses
-    N[Northwind]
-    P[PrintHouse]
-    C[CargoCo]
-  end
-  N & P & C -->|own| ACC[NettAccount<br/>ERC-4337 v0.7]
-  ACC -->|grants| SK[Session key<br/>settle only, capped, revocable]
-  SK -->|signs UserOp| AG[Nett agent<br/>deterministic TypeScript, no LLM]
-  AG -->|eth_sendUserOperation| BU[Bundler<br/>rundler v0.7]
-  BU -->|handleOps| EP[EntryPoint v0.7]
-  EP -->|validateUserOp, then execute| ACC
-  ACC -->|settle| CH[ClearingHouse]
-  CH -->|markSettled| IB[InvoiceBook]
-  CH -->|accountOf, isAllowed| BR[BusinessRegistry]
-  CH -->|transferFrom payer to payees| T[tUSD8]
-  AG -.->|reads InvoiceRegistered logs| IB
-```
+![Architecture: three businesses each own a NettAccount; the owner grants a scoped session key to the Nett agent, which sends one UserOperation through the bundler and EntryPoint to the ClearingHouse, which reads InvoiceBook and BusinessRegistry and moves tUSD8 net amounts](docs/diagrams/architecture.svg)
 
-```mermaid
-sequenceDiagram
-  participant A as Agent
-  participant IB as InvoiceBook
-  participant CH as ClearingHouse
-  participant B as Bundler
-  participant EP as EntryPoint
-  participant NA as NettAccount (payer)
-  participant T as tUSD8
-  A->>IB: poll InvoiceRegistered (1000-block chunks)
-  A->>A: build graph, find cycle, one net payer
-  A->>CH: quote(ids)
-  CH-->>A: nets, gross, moved
-  A->>A: savings >= 30%?
-  A->>CH: eth_call settle as payer (simulate)
-  A->>B: UserOp signed by session key
-  B->>EP: handleOps
-  EP->>NA: validateUserOp (signature, not revoked, selector, target, value, maxDebit, validUntil)
-  EP->>NA: execute(ClearingHouse, 0, settle)
-  NA->>CH: settle(ids, maxDebit, deadline)
-  CH->>IB: markSettled(ids, cycleId)
-  CH->>T: transferFrom(payer, each payee, net)
-  CH-->>A: NettingSettled
-```
+![Settlement sequence: the agent reads open invoices from InvoiceBook, computes net positions, signs one UserOperation with the session key, the bundler submits it to the EntryPoint, NettAccount validates the key scope, the ClearingHouse moves only the net tUSD8 and marks the invoices settled](docs/diagrams/settlement.svg)
 
 More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -161,21 +120,24 @@ Run the agent (see the env table below for keys):
 
 ```bash
 export AGENT_PK=... NORTHWIND_PK=... PRINTHOUSE_PK=... CARGOCO_PK=...
-pnpm --filter @nett/agent nett-agent seed         # register businesses, policies, session key, 3 invoices
+pnpm --filter @nett/agent nett-agent setup        # register businesses, policies, session key
+pnpm --filter @nett/agent nett-agent import examples/invoices.csv --dry-run   # check the CSV, sign nothing (the check is logged to runs/)
+pnpm --filter @nett/agent nett-agent import examples/invoices.csv             # register the checked invoices
 pnpm --filter @nett/agent nett-agent run          # detect -> plan -> quote -> simulate -> settle
 pnpm --filter @nett/agent nett-agent attack       # show the refusals
 pnpm --filter @nett/agent nett-agent revoke       # agent signs an op, owner revokes, the same op is replayed and fails
 pnpm --filter @nett/agent nett-agent retry-demo   # short balance, top up, retry, AlreadySettled
 pnpm --filter @nett/agent nett-agent status
+pnpm --filter @nett/agent nett-agent seed         # developer shortcut: setup + 3 built-in demo invoices
 ```
 
 Every command writes `runs/<utc>-<cmd>/receipt.json` and `audit.csv`. Before each web build, `web/scripts/prebuild-data.mjs` picks, by folder-name sort, the newest run of each kind (`run`, `attack`, `revoke`, `retry-demo`) whose receipt finished its story step, plus the newest `seed` before that `run`, and bakes them into `web/src/data/nett.json`. With no receipts it writes nothing and the page shows the labelled DEMO fixture.
 
 Before `run`, read these:
 
-- Fund the Northwind account (its NettAccount address, printed by `seed` and `status`) with at least 0.40 tUSD8, and keep tQDAY in every account for gas. There is no paymaster on Aevum; `seed` tops each account up with 0.02 tQDAY from `FUNDER_PK` (or `AGENT_PK`).
-- `seed` registers invoices that are already due. The agent only picks up due invoices; ones not due yet wait for a later run (the ClearingHouse would revert `NotDue` for the whole batch).
-- `seed` also grants the session key again, so run it after `revoke` before the next `run`.
+- Fund the Northwind account (its NettAccount address, printed by `setup` and `status`) with at least 0.40 tUSD8, and keep tQDAY in every account for gas. There is no paymaster on Aevum; `setup` tops each account up with 0.02 tQDAY from `FUNDER_PK` (or `AGENT_PK`).
+- The agent only settles invoices whose `due_date` has passed (`seed` registers ones already due). Ones not due yet wait for a later run (the ClearingHouse would revert `NotDue` for the whole batch).
+- `setup` (and `seed`) grants the session key again, so run it after `revoke` before the next `run`.
 - An expired session key is refused by the EntryPoint as `AA22 expired or not due`, not `SessionExpired` (bundlers ban `TIMESTAMP` in validation).
 - Session ops are not gas-estimated: estimation uses a stub signature that the account rejects before its session rules run, so the agent signs them with fixed gas limits. See [docs/INTEGRATION.md](docs/INTEGRATION.md).
 
@@ -186,7 +148,9 @@ make dev            # web app (pnpm dev)
 The same steps as Make targets (they call `nett-agent` and need the same env):
 
 ```bash
-make demo           # seed, then run
+make setup          # register businesses, grant the session key
+make import         # check and register examples/invoices.csv (FILE=... for your own, ARGS=--dry-run to only check)
+make demo           # developer shortcut: seed, then run
 make seed           # register businesses, grant the session key, 3 due invoices
 make run            # find the open cycle, check it, settle it with a session-signed UserOp
 make attack         # wrong target and over-cap ops are refused, no funds move
@@ -258,7 +222,7 @@ The agent has no LLM in its signing path, a session key that can only call `sett
 2. **Settlement token:** replace tUSD8 with the stablecoin QDay mainnet supports. `ClearingHouse` takes the token as a constructor argument, so no contract change is needed.
 3. **Registry:** move `BusinessRegistry` to the canonical ERC-8004 registry if it is deployed on mainnet. Otherwise keep ours and have it audited.
 4. **Gas:** use a paymaster once one exists on QDay, so businesses do not need to hold the gas token.
-5. **Invoice intake:** add a CSV importer for invoices exported from common accounting tools, keeping co-signing by both parties.
+5. **Invoice intake:** the CSV importer exists (`nett-agent import`); on mainnet each business signs its own side from its own wallet instead of the demo holding both keys, and column mappings are added for common accounting tools.
 6. **Pilot:** start with three to five businesses that already trade in a loop, caps set low, and the weekly `audit.csv` reviewed with each finance operator.
 7. **Deploy:** deploy from the audited commit, record the commit SHA in `deployments/<chain>.json` as on testnet, and publish the addresses here.
 

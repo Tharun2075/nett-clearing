@@ -1,5 +1,5 @@
 /**
- * nett-agent seed|run|attack|revoke|retry-demo|status
+ * nett-agent setup|import <file.csv> [--dry-run]|seed|run|attack|revoke|retry-demo|status
  *
  * Keys come only from env vars (never printed, never written):
  *   AGENT_PK      session key + relayer EOA      (AGENT_PK=$(secret-get aevum-testnet agent))
@@ -10,6 +10,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { parseInvoiceCsv } from "./invoice-csv";
 import {
   createWalletClient,
   encodeFunctionData,
@@ -64,10 +65,18 @@ const GRANT_SECONDS = 7n * 24n * 3600n;
 const MIN_GAS = 10n ** 16n; // 0.01 tQDAY per account before an op
 const GAS_TOPUP = 2n * 10n ** 16n; // 0.02 tQDAY
 const SETTLE_SELECTOR = toFunctionSelector("settle(bytes32[],uint256,uint64)");
-const DEMO_INVOICES: [Label, Label, string][] = [
-  ["northwind", "printhouse", "1.00"],
-  ["printhouse", "cargoco", "0.80"],
-  ["cargoco", "northwind", "0.60"],
+/** One invoice to register. No dueUnix = due a minute ago; no ref = a fresh demo reference. */
+interface NewInvoice {
+  debtor: Label;
+  creditor: Label;
+  amount: string;
+  dueUnix?: number;
+  ref?: string;
+}
+const DEMO_INVOICES: NewInvoice[] = [
+  { debtor: "northwind", creditor: "printhouse", amount: "1.00" },
+  { debtor: "printhouse", creditor: "cargoco", amount: "0.80" },
+  { debtor: "cargoco", creditor: "northwind", amount: "0.60" },
 ];
 
 // ---------- run log (receipt.json + audit.csv) ----------
@@ -262,14 +271,14 @@ const netsText = (c: Ctx, p: NetPlan) => [...p.nets].map(([id, v]) => `${nameOf(
 const policyText = () => `target ClearingHouse.settle, cap ${fmt6(PER_CAP)}, daily ${fmt6(DAILY_CAP)}`;
 
 // ---------- seed ----------
-async function signedInvoice(c: Ctx, debtor: Label, creditor: Label, amount: string, nonce: bigint) {
+async function signedInvoice(c: Ctx, { debtor, creditor, amount, dueUnix, ref }: NewInvoice, nonce: bigint) {
   const inv = {
     debtor: c.biz[debtor].id,
     creditor: c.biz[creditor].id,
     amount: usd(amount),
     // Demo invoices are already due, so the agent can settle them in the same session.
-    dueDate: BigInt(Math.floor(Date.now() / 1000) - 60),
-    refHash: keccak256(stringToHex(`INV-${debtor}-${creditor}-${nonce}`)),
+    dueDate: BigInt(dueUnix ?? Math.floor(Date.now() / 1000) - 60),
+    refHash: keccak256(stringToHex(ref ?? `INV-${debtor}-${creditor}-${nonce}`)),
     termsHash: keccak256(stringToHex("net-30, tUSD8")),
     nonce,
   };
@@ -278,16 +287,23 @@ async function signedInvoice(c: Ctx, debtor: Label, creditor: Label, amount: str
   return { inv, debtorSig: await sign(debtor), creditorSig: await sign(creditor) };
 }
 
-async function seedInvoices(c: Ctx, log: RunLog, set: [Label, Label, string][]) {
-  const base = BigInt(Date.now());
+async function seedInvoices(c: Ctx, log: RunLog, set: NewInvoice[], nonceOf = (inv: NewInvoice, i: number) => BigInt(Date.now()) + BigInt(i)) {
   const ids: Hex[] = [];
-  for (const [i, [debtor, creditor, amount]] of set.entries()) {
-    const { inv, debtorSig, creditorSig } = await signedInvoice(c, debtor, creditor, amount, base + BigInt(i));
+  for (const [i, n] of set.entries()) {
+    const { inv, debtorSig, creditorSig } = await signedInvoice(c, n, nonceOf(n, i));
     const args = [inv, debtorSig, creditorSig] as const;
-    const { result } = await c.client.simulateContract({ account: c.agent, address: c.d.contracts.InvoiceBook, abi: invoiceBookAbi, functionName: "registerInvoice", args });
+    const what = `${n.ref ? `${n.ref}: ` : ""}${n.debtor} owes ${n.creditor} ${n.amount} tUSD8`;
+    let result: Hex;
+    try {
+      ({ result } = await c.client.simulateContract({ account: c.agent, address: c.d.contracts.InvoiceBook, abi: invoiceBookAbi, functionName: "registerInvoice", args }));
+    } catch (e) {
+      // Importing the same file twice signs the same invoice (nonce from invoice_id), so the book refuses it.
+      if (plainError(e).name === "DuplicateInvoice") { log.add({ step: "invoice skipped", result: `${what}: already registered` }); continue; }
+      throw e;
+    }
     const hash = await legacyTx(c, c.agent, c.d.contracts.InvoiceBook, encodeFunctionData({ abi: invoiceBookAbi, functionName: "registerInvoice", args }));
-    ids.push(result as Hex);
-    log.add({ step: "invoice", result: `${debtor} owes ${creditor} ${amount} tUSD8`, invoiceIds: result as Hex, txHash: hash });
+    ids.push(result);
+    log.add({ step: "invoice", result: what, invoiceIds: result, txHash: hash });
   }
   return ids;
 }
@@ -320,7 +336,8 @@ async function grantCalls(c: Ctx, b: Biz) {
   return calls;
 }
 
-async function cmdSeed(log: RunLog) {
+/** Register the businesses, link them, set policies and grant the session key. No invoices. */
+async function cmdSetup(log: RunLog) {
   const c = await context();
   log.data.mode = c.mode;
   log.data.businesses = c.biz;
@@ -341,7 +358,37 @@ async function cmdSeed(log: RunLog) {
   const nw = c.biz.northwind.account;
   const { balance } = await tokenState(c.client, nw, c.d.contracts.ClearingHouse);
   if (balance < usd("0.40")) log.add({ step: "funds", result: `northwind account has ${fmt6(balance)} tUSD8; send it at least 0.40 before run` });
+  return c;
+}
+
+/** Developer shortcut: setup plus three fresh demo invoices that form one cycle. */
+async function cmdSeed(log: RunLog) {
+  const c = await cmdSetup(log);
   log.data.invoiceIds = await seedInvoices(c, log, DEMO_INVOICES);
+}
+
+// ---------- import ----------
+/** Register every good row of an accounting CSV export, co-signed by debtor and creditor. Bad rows are listed, never sent. */
+async function cmdImport(log: RunLog) {
+  const file = process.argv.slice(3).find((a) => !a.startsWith("--"));
+  const dryRun = process.argv.includes("--dry-run");
+  if (!file) throw new Error("usage: nett-agent import <file.csv> [--dry-run]");
+  const { invoices, problems } = parseInvoiceCsv(readFileSync(resolve(process.env.INIT_CWD ?? process.cwd(), file), "utf8"), LABELS);
+  log.data.file = file;
+  for (const p of problems) log.add({ step: "row refused", result: `line ${p.line}${p.invoiceId ? ` (${p.invoiceId})` : ""}: ${p.message}` });
+  log.add({ step: "check", result: `${invoices.length} invoice(s) ready, ${problems.length} refused` });
+  if (dryRun || !invoices.length) {
+    for (const i of invoices) log.add({ step: "would register", result: `${i.invoiceId}: ${i.debtor} owes ${i.creditor} ${i.amount} tUSD8, due ${i.dueDate}` });
+    return;
+  }
+  const c = await context();
+  log.data.mode = c.mode;
+  const set: NewInvoice[] = invoices.map((i) => ({ debtor: i.debtor as Label, creditor: i.creditor as Label, amount: i.amount, dueUnix: i.dueUnix, ref: i.invoiceId }));
+  // The nonce comes from the invoice reference, so the same row always yields the same invoice id.
+  log.data.invoiceIds = await seedInvoices(c, log, set, (n) => BigInt(keccak256(stringToHex(`nett-import:${n.ref}`))));
+  const now = Math.floor(Date.now() / 1000);
+  const later = invoices.filter((i) => i.dueUnix > now).length;
+  if (later) log.add({ step: "note", result: `${later} invoice(s) are not due yet; the agent settles them on a run after their due date` });
 }
 
 // ---------- run ----------
@@ -520,7 +567,9 @@ async function cmdStatus(log: RunLog) {
   log.add({ step: "agent", result: `${c.agent.address}, gas ${Number(await c.client.getBalance({ address: c.agent.address })) / 1e18} tQDAY` });
 }
 
-const COMMANDS: Record<string, (l: RunLog) => Promise<void>> = {
+const COMMANDS: Record<string, (l: RunLog) => Promise<unknown>> = {
+  setup: cmdSetup,
+  import: cmdImport,
   seed: cmdSeed,
   run: cmdRun,
   attack: cmdAttack,
@@ -533,7 +582,7 @@ async function main() {
   const cmd = process.argv[2] ?? "";
   const fn = COMMANDS[cmd];
   if (!fn) {
-    console.log("usage: nett-agent seed|run|attack|revoke|retry-demo|status");
+    console.log("usage: nett-agent setup|import <file.csv> [--dry-run]|seed|run|attack|revoke|retry-demo|status");
     process.exit(cmd ? 2 : 0);
   }
   const log = new RunLog(cmd);

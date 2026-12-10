@@ -1,0 +1,5 @@
+step,result,invoiceIds,nets,policy,userOpHash,txHash,link
+check,"3 invoice(s) ready, 0 refused",,,,,,
+invoice skipped,NW-2026-0141: northwind owes printhouse 1.00 tUSD8: already registered,,,,,,
+invoice skipped,PH-2026-0388: printhouse owes cargoco 0.80 tUSD8: already registered,,,,,,
+invoice skipped,CC-2026-0072: cargoco owes northwind 0.60 tUSD8: already registered,,,,,,

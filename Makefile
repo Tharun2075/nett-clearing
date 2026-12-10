@@ -17,7 +17,7 @@ AMOUNT      ?= 100
 # `make fork` runs under its own chain ID so wallets and signatures never mix it up with the real testnet.
 FORK_CHAIN  := 440050
 
-.PHONY: help install build test test-fork check anvil fork deploy-local deploy-fork deploy-aevum deal dev demo seed run attack revoke retry-demo status
+.PHONY: help install build test test-fork check anvil fork deploy-local deploy-fork deploy-aevum deal dev demo seed run attack revoke retry-demo status setup import
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36mmake %-14s\033[0m %s\n", $$1, $$2}'
@@ -81,6 +81,14 @@ dev: ## Start the web app on http://localhost:3000
 NETT_AGENT := pnpm --silent --filter @nett/agent nett-agent
 
 demo: seed run ## Seed the 3-business invoice cycle, then net and settle it with one session-key UserOp
+
+FILE ?= examples/invoices.csv
+
+setup: ## Register businesses and policies, grant the agent's session key (no invoices)
+	$(NETT_AGENT) setup
+
+import: ## Check and register the invoices in FILE (default examples/invoices.csv); add ARGS=--dry-run to only check
+	$(NETT_AGENT) import $(abspath $(FILE)) $(ARGS)
 
 seed: ## Register businesses, grant the agent's session key, register the 3 demo invoices
 	$(NETT_AGENT) seed

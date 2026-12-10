@@ -1,0 +1,5 @@
+step,result,invoiceIds,nets,policy,userOpHash,txHash,link
+check,"3 invoice(s) ready, 0 refused",,,,,,
+invoice,NW-2026-0141: northwind owes printhouse 1.00 tUSD8,0xfdf671ef38edf582d30ddaae637a313dab1e6607e38b5de45c390f63b3647da6,,,,0x307b7135da96f6b6af6a7164ee1421f271a503a27acf95399a5c6cbf7f1206e0,https://explorer-test.qday.info/tx/0x307b7135da96f6b6af6a7164ee1421f271a503a27acf95399a5c6cbf7f1206e0
+invoice,PH-2026-0388: printhouse owes cargoco 0.80 tUSD8,0x51de3aabb528aa4cce4fa1bff9dda45ce13c0e3a48f0a1c3195e67e4c5e13cc7,,,,0xe6ccc9e203adeb9a875e8dc412c6bd75492e6fa8bbfc33b782ec28f800340b82,https://explorer-test.qday.info/tx/0xe6ccc9e203adeb9a875e8dc412c6bd75492e6fa8bbfc33b782ec28f800340b82
+invoice,CC-2026-0072: cargoco owes northwind 0.60 tUSD8,0x5faa8de32fb9651056c1b275dcc911692ffd411f9c7104d69d548008cd2f6c64,,,,0x3c3020bac81a70ed0aa91c2b0f0f34ba318e1a8a2572ba390f06ae1a096cc969,https://explorer-test.qday.info/tx/0x3c3020bac81a70ed0aa91c2b0f0f34ba318e1a8a2572ba390f06ae1a096cc969

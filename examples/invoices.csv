@@ -1,0 +1,4 @@
+invoice_id,debtor,creditor,amount,due_date
+NW-2026-0141,Northwind,PrintHouse,1.00,2026-12-01
+PH-2026-0388,PrintHouse,CargoCo,0.80,2026-12-03
+CC-2026-0072,CargoCo,Northwind,0.60,2026-12-05

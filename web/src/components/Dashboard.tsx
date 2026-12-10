@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toFunctionSelector, type Address } from "viem";
 import { useAccount, useConnect, useDisconnect, useSwitchChain, useWriteContract } from "wagmi";
+import { ImportPreview } from "./ImportPreview";
 import { InvoiceGraph } from "./InvoiceGraph";
 import { ReviewDialog, type ActionKind, type ReviewInfo } from "./ReviewDialog";
 import { Tour } from "./Tour";
@@ -193,6 +194,8 @@ export function Dashboard({ initial }: { initial: NettData }) {
         </ul>
         <p className="fine">Invoice memos are untrusted text. The agent reads amounts and parties from the signed invoices, never from the memo.</p>
       </section>
+
+      <ImportPreview />
 
       <section className="panel" id="s-policy" aria-labelledby="policy">
         <div className="row"><h2 id="policy">What the agent is allowed to do</h2><span className={`pill ${status}`}>{status}</span></div>
