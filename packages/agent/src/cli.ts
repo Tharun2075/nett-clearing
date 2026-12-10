@@ -16,6 +16,7 @@ import {
   erc20Abi,
   http,
   keccak256,
+  parseAbi,
   parseUnits,
   stringToHex,
   toFunctionSelector,
@@ -24,7 +25,7 @@ import {
   type Hex,
 } from "viem";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
-import type { SmartAccount } from "viem/account-abstraction";
+import { getUserOperationHash, toPackedUserOperation, type SmartAccount, type UserOperation } from "viem/account-abstraction";
 import { businessRegistryAbi, clearingHouseAbi, invoiceBookAbi, invoiceTypes, nettAccountAbi, nettAccountFactoryAbi } from "./abi";
 import {
   encodeSettle,
@@ -37,6 +38,7 @@ import {
   tokenState,
 } from "./chain";
 import {
+  ENTRY_POINT_07,
   GAS_PRICE,
   REPO_ROOT,
   RPC_URL,
@@ -171,6 +173,19 @@ async function ensureGas(c: Ctx, log: RunLog, to: Address) {
   log.add({ step: "gas top-up", result: `0.02 tQDAY -> ${to}`, txHash: hash });
 }
 
+/**
+ * Create the account with a plain tx before its first UserOp. The deployed factory clones with
+ * OpenZeppelin Clones, which reads SELFBALANCE; the Aevum bundler bans that opcode in initCode.
+ */
+async function ensureDeployed(c: Ctx, log: RunLog, b: Biz) {
+  const code = await c.client.getCode({ address: b.account });
+  if (code && code !== "0x") return;
+  const factory = c.d.contracts.NettAccountFactory!;
+  const funder = optKey("FUNDER_PK") ?? c.agent;
+  const hash = await legacyTx(c, funder, factory, encodeFunctionData({ abi: nettAccountFactoryAbi, functionName: "createAccount", args: [b.owner, 0n] }));
+  log.add({ step: "create account", result: `${b.label} account ${b.account} created for owner ${b.owner}`, txHash: hash });
+}
+
 async function ownerAccount(c: Ctx, l: Label): Promise<SmartAccount> {
   const b = c.biz[l];
   const factory = c.d.contracts.NettAccountFactory ?? SIMPLE_ACCOUNT_FACTORY;
@@ -191,6 +206,54 @@ async function ownerOp(c: Ctx, l: Label, calls: { to: Address; data: Hex }[]) {
   return { userOpHash, txHash: r.receipt.transactionHash };
 }
 
+/**
+ * Sign a session op with fixed gas limits and no estimate. Gas estimation runs with a stub signature,
+ * which the account answers with "signature failed" before its session rules run; a really signed
+ * op makes the bundler's validation hit WrongTarget / CapExceeded / SessionRevoked.
+ */
+async function signedSessionOp(c: Ctx, b: Biz, call: { to: Address; data: Hex }) {
+  const account = await sessionAccount(c, b);
+  const bundler = bundlerClient(c.client, account);
+  const op = await bundler.prepareUserOperation({
+    account,
+    calls: [{ ...call, value: 0n }],
+    callGasLimit: 400_000n,
+    verificationGasLimit: 300_000n,
+    preVerificationGas: 80_000n,
+    ...(await bundlerFees()),
+  });
+  const signed = { ...op, signature: await account.signUserOperation(op as Parameters<typeof account.signUserOperation>[0]) };
+  const send = async () => {
+    try {
+      return await bundler.sendUserOperation(signed as unknown as Parameters<typeof bundler.sendUserOperation>[0]);
+    } catch (e) {
+      // The bundler says only "validateUserOp reverted"; replay validation as the EntryPoint to name the rule.
+      throw (await validationRevert(c, signed as unknown as UserOperation)) ?? e;
+    }
+  };
+  return { send };
+}
+
+const validateUserOpAbi = parseAbi([
+  "function validateUserOp((address sender,uint256 nonce,bytes initCode,bytes callData,bytes32 accountGasLimits,uint256 preVerificationGas,bytes32 gasFees,bytes paymasterAndData,bytes signature) userOp, bytes32 userOpHash, uint256 missingAccountFunds) returns (uint256)",
+]);
+
+async function validationRevert(c: Ctx, op: UserOperation): Promise<unknown> {
+  const userOpHash = getUserOperationHash({ chainId: chain.id, entryPointAddress: ENTRY_POINT_07, entryPointVersion: "0.7", userOperation: op });
+  try {
+    await c.client.simulateContract({
+      account: ENTRY_POINT_07,
+      address: op.sender,
+      abi: [...validateUserOpAbi, ...nettAccountAbi],
+      functionName: "validateUserOp",
+      args: [toPackedUserOperation(op), userOpHash, 0n],
+    });
+    return undefined;
+  } catch (e) {
+    return e;
+  }
+}
+
 const byId = (c: Ctx, id: Hex) => Object.values(c.biz).find((b) => b.id.toLowerCase() === id.toLowerCase());
 const nameOf = (c: Ctx, id: Hex) => byId(c, id)?.label ?? id.slice(0, 10);
 const netsText = (c: Ctx, p: NetPlan) => [...p.nets].map(([id, v]) => `${nameOf(c, id)} ${v > 0n ? "+" : v < 0n ? "-" : ""}${fmt6(v < 0n ? -v : v)}`).join("; ");
@@ -202,7 +265,8 @@ async function signedInvoice(c: Ctx, debtor: Label, creditor: Label, amount: str
     debtor: c.biz[debtor].id,
     creditor: c.biz[creditor].id,
     amount: usd(amount),
-    dueDate: BigInt(Math.floor(Date.now() / 1000) + 30 * 86400),
+    // Demo invoices are already due, so the agent can settle them in the same session.
+    dueDate: BigInt(Math.floor(Date.now() / 1000) - 60),
     refHash: keccak256(stringToHex(`INV-${debtor}-${creditor}-${nonce}`)),
     termsHash: keccak256(stringToHex("net-30, tUSD8")),
     nonce,
@@ -226,6 +290,18 @@ async function seedInvoices(c: Ctx, log: RunLog, set: [Label, Label, string][]) 
   return ids;
 }
 
+/** setCounterparty for every other demo business that is registered and not yet allowed (the registry refuses unknown ids). */
+async function counterpartyCalls(c: Ctx, b: Biz) {
+  const calls: { to: Address; data: Hex }[] = [];
+  for (const o of LABELS.filter((x) => x !== b.label)) {
+    const other = await resolveBusiness(c.client, c.d, c.biz[o].id).catch(() => undefined);
+    if (!other || other.account === zeroAddress) continue;
+    const allowed = await c.client.readContract({ address: c.d.contracts.BusinessRegistry, abi: businessRegistryAbi, functionName: "isAllowed", args: [b.id, c.biz[o].id] }).catch(() => false);
+    if (!allowed) calls.push({ to: c.d.contracts.BusinessRegistry, data: encodeFunctionData({ abi: businessRegistryAbi, functionName: "setCounterparty", args: [b.id, c.biz[o].id, true] }) });
+  }
+  return calls;
+}
+
 async function grantCalls(c: Ctx, b: Biz) {
   const until = BigInt(Math.floor(Date.now() / 1000)) + GRANT_SECONDS;
   const calls: { to: Address; data: Hex }[] = [];
@@ -233,9 +309,7 @@ async function grantCalls(c: Ctx, b: Biz) {
   if (!r || r.account === zeroAddress) {
     calls.push({ to: c.d.contracts.BusinessRegistry, data: encodeFunctionData({ abi: businessRegistryAbi, functionName: "registerBusiness", args: [b.id, b.account, b.owner, keccak256(stringToHex(`profile:${b.label}`))] }) });
   }
-  for (const o of LABELS.filter((x) => x !== b.label)) {
-    calls.push({ to: c.d.contracts.BusinessRegistry, data: encodeFunctionData({ abi: businessRegistryAbi, functionName: "setCounterparty", args: [b.id, c.biz[o].id, true] }) });
-  }
+  calls.push(...(await counterpartyCalls(c, b)));
   calls.push({ to: TUSD8, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [c.d.contracts.ClearingHouse, DAILY_CAP] }) });
   calls.push({ to: c.d.contracts.ClearingHouse, data: encodeFunctionData({ abi: clearingHouseAbi, functionName: "setPolicy", args: [b.id, PER_CAP, DAILY_CAP, until] }) });
   if (c.mode === "nett") {
@@ -250,9 +324,17 @@ async function cmdSeed(log: RunLog) {
   log.data.businesses = c.biz;
   for (const l of LABELS) {
     const b = c.biz[l];
+    if (c.mode === "nett") await ensureDeployed(c, log, b);
     await ensureGas(c, log, b.account);
     const { userOpHash, txHash } = await ownerOp(c, l, await grantCalls(c, b));
     log.add({ step: `setup ${l}`, result: `account ${b.account} registered, policy + session key set`, policy: policyText(), userOpHash, txHash });
+  }
+  // Second pass: link the businesses that registered before their partners existed.
+  for (const l of LABELS) {
+    const calls = await counterpartyCalls(c, c.biz[l]);
+    if (!calls.length) continue;
+    const { userOpHash, txHash } = await ownerOp(c, l, calls);
+    log.add({ step: `link ${l}`, result: `${l} accepts invoices from the other ${calls.length} business(es)`, userOpHash, txHash });
   }
   const nw = c.biz.northwind.account;
   const { balance } = await tokenState(c.client, nw, c.d.contracts.ClearingHouse);
@@ -330,9 +412,9 @@ async function cmdAttack(log: RunLog) {
         await c.client.call({ account: c.agent, to: t.to === TUSD8 ? TUSD8 : t.to, data: t.data });
         log.add({ step: t.step, result: "NOT rejected (check the contracts)" });
       } else {
-        const account = await sessionAccount(c, nw);
-        await bundlerClient(c.client, account).prepareUserOperation({ account, calls: [{ to: t.to, data: t.data, value: 0n }], ...(await bundlerFees()) });
-        log.add({ step: t.step, result: "NOT rejected at validation (check the contracts)" });
+        const op = await signedSessionOp(c, nw, { to: t.to, data: t.data });
+        const userOpHash = await op.send();
+        log.add({ step: t.step, result: "NOT rejected at validation (check the contracts)", userOpHash });
       }
     } catch (e) {
       const pe = plainError(e);
@@ -349,11 +431,6 @@ async function cmdRevoke(log: RunLog) {
   const c = await context();
   const nw = c.biz.northwind;
   const data = encodeSettle([keccak256(stringToHex("replay"))], usd("0.40"), BigInt(Math.floor(Date.now() / 1000) + 600));
-  // Sign a session op now (before revoke), replay the very same signed op after.
-  const session = await sessionAccount(c, nw);
-  const bundler = bundlerClient(c.client, session);
-  const prepared = await bundler.prepareUserOperation({ account: session, calls: [{ to: c.d.contracts.ClearingHouse, data, value: 0n }], ...(await bundlerFees()) }).catch(() => undefined);
-  const signed = prepared ? { ...prepared, signature: await session.signUserOperation(prepared as Parameters<typeof session.signUserOperation>[0]) } : undefined;
   const target = c.mode === "nett" ? nw.account : c.d.contracts.ClearingHouse;
   const revokeData =
     c.mode === "nett"
@@ -362,9 +439,10 @@ async function cmdRevoke(log: RunLog) {
   const { userOpHash, txHash } = await ownerOp(c, "northwind", [{ to: target, data: revokeData }]);
   log.add({ step: "revoke", result: `session key ${c.agent.address} revoked by the owner`, userOpHash, txHash });
   try {
-    if (signed) await bundler.sendUserOperation(signed as unknown as Parameters<typeof bundler.sendUserOperation>[0]);
-    else await bundler.prepareUserOperation({ account: session, calls: [{ to: c.d.contracts.ClearingHouse, data, value: 0n }], ...(await bundlerFees()) });
-    log.add({ step: "replay", result: "NOT rejected (check the contracts)" });
+    // A fresh, really signed session op with the current nonce: the only thing wrong with it is the revoked key.
+    const signed = await signedSessionOp(c, nw, { to: c.d.contracts.ClearingHouse, data });
+    const userOpHash = await signed.send();
+    log.add({ step: "replay", result: "NOT rejected (check the contracts)", userOpHash });
   } catch (e) {
     const pe = plainError(e);
     log.add({ step: "replay", result: `rejected${pe.name ? ` (${pe.name})` : ""}: ${pe.text}` });
@@ -394,7 +472,15 @@ async function cmdRetryDemo(log: RunLog) {
   const top = await legacyTx(c, owner, TUSD8, encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [nw.account, usd("0.10")] }));
   log.add({ step: "top-up", result: "owner sent 0.10 tUSD8 to the northwind account", txHash: top });
   await settlePlan(c, log, plan, "retry");
-  await settlePlan(c, log, plan, "retry again");
+  // Second retry must be refused: the same invoices are already Settled, so nothing is paid twice.
+  try {
+    await settlePlan(c, log, plan, "retry again");
+    log.add({ step: "retry again", result: "NOT refused (check the contracts)" });
+  } catch (e) {
+    const pe = plainError(e);
+    if (pe.name !== "AlreadySettled" && !/already settled/i.test(pe.text)) throw e;
+    log.add({ step: "retry again", result: `refused (AlreadySettled): ${pe.text}` });
+  }
 }
 
 // ---------- status ----------
@@ -437,6 +523,9 @@ async function main() {
   } catch (e) {
     const pe = plainError(e);
     log.add({ step: "error", result: pe.text });
+    // Raw bundler/node reason (e.g. AA23, AA22) for debugging; viem's details never carry keys.
+    const details = (e as { details?: string })?.details;
+    if (!pe.name && details) log.add({ step: "detail", result: details.slice(0, 400) });
     process.exitCode = 1;
   } finally {
     if (log.rows.length) log.save();

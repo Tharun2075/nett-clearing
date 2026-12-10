@@ -1,0 +1,75 @@
+{
+  "command": "retry-demo",
+  "chainId": 44005,
+  "at": "2026-12-10T04:06:55.694Z",
+  "steps": [
+    {
+      "step": "invoice",
+      "result": "northwind owes printhouse 1.00 tUSD8",
+      "invoiceIds": "0xdb46961c6055169d263354739ef5d2924108f8031c79916f28670e62644f5b70",
+      "txHash": "0xf746a2a753e6b4b1bfe4533a0865ee6ff252b30642ca442c7cc7b349e5c6a8fc",
+      "link": "https://explorer-test.qday.info/tx/0xf746a2a753e6b4b1bfe4533a0865ee6ff252b30642ca442c7cc7b349e5c6a8fc"
+    },
+    {
+      "step": "invoice",
+      "result": "printhouse owes cargoco 0.80 tUSD8",
+      "invoiceIds": "0x1e74e5e5cc31b2a58c0dec0b40ecff90bad0250aa4628cc91c59788429fd5127",
+      "txHash": "0xe1a0ef649a8e649c9629cc3f6a5580f286728f5f9567167dcd6ace3197252227",
+      "link": "https://explorer-test.qday.info/tx/0xe1a0ef649a8e649c9629cc3f6a5580f286728f5f9567167dcd6ace3197252227"
+    },
+    {
+      "step": "invoice",
+      "result": "cargoco owes northwind 0.60 tUSD8",
+      "invoiceIds": "0xa6d60c3b52dfd3cba008c9700c222c502ed0af8f0e545d0ea8c5c334f831119b",
+      "txHash": "0x7fb3f786d368630244053fb41cca0d83f4f55c6cb143e0310b19c95ae88b071e",
+      "link": "https://explorer-test.qday.info/tx/0x7fb3f786d368630244053fb41cca0d83f4f55c6cb143e0310b19c95ae88b071e"
+    },
+    {
+      "step": "lower balance",
+      "result": "northwind account set to 0.30 tUSD8",
+      "userOpHash": "0xe9a7cc8843c9f5da060d37468246ab6c01cc08ac354b015ba4ad917495f380c9",
+      "txHash": "0xae4867c0d45ebb64e501a3c5d23d40a3f8d3419f664de4ef6fa999e5220d66a6",
+      "link": "https://explorer-test.qday.info/tx/0xae4867c0d45ebb64e501a3c5d23d40a3f8d3419f664de4ef6fa999e5220d66a6"
+    },
+    {
+      "step": "simulate",
+      "result": "needs 0.10 more tUSD8, nothing sent",
+      "invoiceIds": "0xdb46961c6055169d263354739ef5d2924108f8031c79916f28670e62644f5b70 0x1e74e5e5cc31b2a58c0dec0b40ecff90bad0250aa4628cc91c59788429fd5127 0xa6d60c3b52dfd3cba008c9700c222c502ed0af8f0e545d0ea8c5c334f831119b",
+      "nets": "northwind -0.40; printhouse +0.20; cargoco +0.20",
+      "policy": "target ClearingHouse.settle, cap 0.50, daily 1.00"
+    },
+    {
+      "step": "gas top-up",
+      "result": "0.02 tQDAY -> 0xCdAb426a9E1212aa7F417F0D2Ce7877C7Ac07725",
+      "txHash": "0x2bd89918df6260d1d5372ec66640d0441ef9ee101d57d47f3deb7664c8c48705",
+      "link": "https://explorer-test.qday.info/tx/0x2bd89918df6260d1d5372ec66640d0441ef9ee101d57d47f3deb7664c8c48705"
+    },
+    {
+      "step": "top-up",
+      "result": "owner sent 0.10 tUSD8 to the northwind account",
+      "txHash": "0x1bd913ec0d61f5e51c824d05a11bdb05986a85f42088242b4d2ef4705f80e55d",
+      "link": "https://explorer-test.qday.info/tx/0x1bd913ec0d61f5e51c824d05a11bdb05986a85f42088242b4d2ef4705f80e55d"
+    },
+    {
+      "step": "simulate",
+      "result": "ok: settle succeeds as the payer account",
+      "invoiceIds": "0xdb46961c6055169d263354739ef5d2924108f8031c79916f28670e62644f5b70 0x1e74e5e5cc31b2a58c0dec0b40ecff90bad0250aa4628cc91c59788429fd5127 0xa6d60c3b52dfd3cba008c9700c222c502ed0af8f0e545d0ea8c5c334f831119b",
+      "nets": "northwind -0.40; printhouse +0.20; cargoco +0.20",
+      "policy": "target ClearingHouse.settle, cap 0.50, daily 1.00"
+    },
+    {
+      "step": "retry",
+      "result": "moved 0.40 instead of 2.40 (83.3% less), gas 281056",
+      "invoiceIds": "0xdb46961c6055169d263354739ef5d2924108f8031c79916f28670e62644f5b70 0x1e74e5e5cc31b2a58c0dec0b40ecff90bad0250aa4628cc91c59788429fd5127 0xa6d60c3b52dfd3cba008c9700c222c502ed0af8f0e545d0ea8c5c334f831119b",
+      "nets": "northwind -0.40; printhouse +0.20; cargoco +0.20",
+      "policy": "target ClearingHouse.settle, cap 0.50, daily 1.00",
+      "userOpHash": "0x137941c0a8997b26605fd2f86857f4ba64de9086db47596f49b4203b068e99cc",
+      "txHash": "0x207fcfac4fbd080c1001bd053fddd9251733270e1108ce192796db83ea54173c",
+      "link": "https://explorer-test.qday.info/tx/0x207fcfac4fbd080c1001bd053fddd9251733270e1108ce192796db83ea54173c"
+    },
+    {
+      "step": "error",
+      "result": "These invoices were already settled. Nothing was sent again."
+    }
+  ]
+}

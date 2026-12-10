@@ -1,0 +1,6 @@
+step,result,invoiceIds,nets,policy,userOpHash,txHash,link
+northwind,"account 0xEb0E221A72e1b0839A37Fb681Fe91D0a001C433f not registered; 0.00 tUSD8, allowance 0.00, gas 0 tQDAY",,,,,,
+printhouse,"account 0x6107259F028443c32dCFe68b8320Dd731bb7f87d not registered; 0.00 tUSD8, allowance 0.00, gas 0 tQDAY",,,,,,
+cargoco,"account 0x3f65aBABBc0b530d42AE10834B46646c5d290CD5 not registered; 0.00 tUSD8, allowance 0.00, gas 0 tQDAY",,,,,,
+open invoices,0; 0 cycle(s) worth settling,,,,,,
+agent,"0xb1b4f39debfd90E637F899d7108c6BAa3ac9273d, gas 0.249979 tQDAY",,,,,,

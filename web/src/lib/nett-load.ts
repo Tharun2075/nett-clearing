@@ -12,8 +12,14 @@ function readJson(p: string) {
   }
 }
 
-/** deployments/aevum.json + newest runs/<ts>/receipt.json (+ audit.csv). Falls back to the DEMO fixture. */
+/**
+ * src/data/nett.json (written by scripts/prebuild-data.mjs from the live testnet receipts) first;
+ * else deployments/aevum.json + newest runs/<ts>/receipt.json; else the DEMO fixture.
+ */
 export function loadNett(): NettData {
+  const built = readJson(path.join(process.cwd(), "src", "data", "nett.json"));
+  if (built?.run) return parseDeployment(built, parseRun(built.run));
+
   const dep = readJson(path.join(root, "deployments", "aevum.json"));
   if (!dep) return fixtureData();
   let run;

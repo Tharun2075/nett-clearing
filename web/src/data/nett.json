@@ -1,0 +1,183 @@
+{
+  "source": {
+    "runs": {
+      "invoices": "2026-12-10T03-58-46-800Z-seed",
+      "run": "2026-12-10T03-59-29-113Z-run",
+      "attack": "2026-12-10T04-03-32-194Z-attack",
+      "revoke": "2026-12-10T04-04-53-210Z-revoke",
+      "retry": "2026-12-10T04-06-01-670Z-retry-demo"
+    },
+    "note": "Live Aevum testnet receipts, copied at build time by web/scripts/prebuild-data.mjs"
+  },
+  "addresses": {
+    "businessRegistry": "0x7cDb0417aceC63B8b40B9Bd5aB1dD33Dc2B4bE51",
+    "clearingHouse": "0xBA05edA6d7209B726D532918F1cF09b036A4A24E",
+    "entryPoint": "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
+    "invoiceBook": "0xAC0F2FD3E6f5e149a85472Ea9AeD04d9b86b6347",
+    "nettAccountFactory": "0x42A6f619D5cC26612D8883D29f6A8B420c2bc7b3",
+    "nettAccountImplementation": "0x96A0dDA2C7e974B8C14Dc07179b7414885306840",
+    "token": "0x456569838f1d43009A91ebA4263147Afd7233483"
+  },
+  "deployBlock": 5333297,
+  "deployTx": {
+    "BusinessRegistry": "0x4c8c02ff7a8900735716c10ed154f0b843b7653a963d163c7933ff0497c28d2e",
+    "ClearingHouse": "0x7941e0660332ebba9a4cd7d98de4e3d17f78329c1b945f054a011910194343f2",
+    "NettAccountFactory": "0x59cce3bc9838f1e0017fb68290e716b364eca6d9f3a58aa0ba2a8325adb0ec23"
+  },
+  "businesses": {
+    "northwind": {
+      "name": "Northwind",
+      "id": "0xbee44a5429e16306eb204492e16d6095d0d830ec1afd4866c9797a74261a569b",
+      "account": "0xEb0E221A72e1b0839A37Fb681Fe91D0a001C433f",
+      "owner": "0xCdAb426a9E1212aa7F417F0D2Ce7877C7Ac07725"
+    },
+    "printhouse": {
+      "name": "Printhouse",
+      "id": "0x41e4426067e0b21390d0eb53cec963c2c76ccbb43d13a2243f327ee07f72ffd0",
+      "account": "0x6107259F028443c32dCFe68b8320Dd731bb7f87d",
+      "owner": "0xD3C8Cc1388ef7c43D5B56255284a51ae9c73c1cD"
+    },
+    "cargoco": {
+      "name": "CargoCo",
+      "id": "0x9463c7c5743abd2ea410bb3819ffa10ad1348274ba85870b54e34e86e046248a",
+      "account": "0x3f65aBABBc0b530d42AE10834B46646c5d290CD5",
+      "owner": "0xF37bBEacC89e0382AD442e6eA242B67638E6bcAB"
+    }
+  },
+  "policy": {
+    "business": "northwind",
+    "target": "ClearingHouse.settle",
+    "perSettlementCap": "0.50",
+    "dailyCap": "1.00",
+    "validUntil": 1797480301,
+    "sessionKey": "0xb1b4f39debfd90E637F899d7108c6BAa3ac9273d"
+  },
+  "run": {
+    "cycleId": "0xf7b540a8097e614bb311786b26587bc9ea5cee7da90cca0b4bc547da1731dc64",
+    "invoices": [
+      {
+        "id": "0xace332ff61421ebd1071efb208d9917fed4be5af38f541baadf8fc1f44c197b5",
+        "debtor": "northwind",
+        "creditor": "printhouse",
+        "amount": "1.00",
+        "memo": "registered in tx 0xe44969d384c688e8809510937083dcc2cd4ea9adaebeef5ea34cf51078c8d483",
+        "txHash": "0xe44969d384c688e8809510937083dcc2cd4ea9adaebeef5ea34cf51078c8d483"
+      },
+      {
+        "id": "0x5dc2ad55b9363946f2b365329e5fe5c291d44453cdff64dee1cfd2b463ebed7f",
+        "debtor": "printhouse",
+        "creditor": "cargoco",
+        "amount": "0.80",
+        "memo": "registered in tx 0x6b92e3243593cfb0dcc603f6c3155eda588897dc1e991b3af25cbfc4bdda5d0c",
+        "txHash": "0x6b92e3243593cfb0dcc603f6c3155eda588897dc1e991b3af25cbfc4bdda5d0c"
+      },
+      {
+        "id": "0x75ad381ab34fd134ea4c569ec41a5f47f4fee13b09f0534cb07ee83f60785f3c",
+        "debtor": "cargoco",
+        "creditor": "northwind",
+        "amount": "0.60",
+        "memo": "registered in tx 0xe2bb632d824541acf47fceef2fcac8e3e677db4c171e9c24f18f0e63ce18feca",
+        "txHash": "0xe2bb632d824541acf47fceef2fcac8e3e677db4c171e9c24f18f0e63ce18feca"
+      }
+    ],
+    "gross": "2.40",
+    "netMovement": "0.40",
+    "nets": {
+      "northwind": "-0.40",
+      "printhouse": "+0.20",
+      "cargoco": "+0.20"
+    },
+    "userOpHash": "0xf7b540a8097e614bb311786b26587bc9ea5cee7da90cca0b4bc547da1731dc64",
+    "txHash": "0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3",
+    "steps": {
+      "detected": {
+        "at": "2026-12-10T03:59:29.113Z",
+        "ok": true
+      },
+      "simulated": {
+        "at": "2026-12-10T03:59:29.113Z",
+        "ok": true
+      },
+      "sent": {
+        "ok": true
+      },
+      "included": {
+        "ok": true
+      },
+      "settled": {
+        "at": "2026-12-10T03:59:39.248Z",
+        "ok": true
+      }
+    },
+    "attacks": [
+      {
+        "name": "WrongTarget",
+        "attempt": "send tUSD8 straight to another address",
+        "result": "The agent key may only call ClearingHouse.settle. This call was blocked"
+      },
+      {
+        "name": "CapExceeded",
+        "attempt": "settle with a 0.90 limit while its cap is 0.50",
+        "result": "The amount is above the spending cap set for the agent. Nothing was sent"
+      },
+      {
+        "name": "SessionRevoked",
+        "attempt": "settle again with a fresh order after the owner revoked the key",
+        "result": "The agent key was revoked by the owner. It can no longer act",
+        "txHash": "0x7911cae77bfc801e47f2454056355e9fb5435c4f88dad54bc61e1db8438e1576"
+      }
+    ],
+    "balancesBefore": {
+      "northwind": "0.40",
+      "printhouse": "0.00",
+      "cargoco": "0.00"
+    },
+    "balancesAfter": {
+      "northwind": "0.00",
+      "printhouse": "0.20",
+      "cargoco": "0.20"
+    },
+    "auditCsv": "step,result,invoiceIds,nets,policy,userOpHash,txHash,link\ndetect,\"3 open invoices, 1 cycle(s) worth settling\",,,,,,\nplan,\"printhouse -> cargoco -> northwind: 2.40 owed, 0.40 moves; northwind pays\",,northwind -0.40; printhouse +0.20; cargoco +0.20,,,,\nsimulate,ok: settle succeeds as the payer account,0xace332ff61421ebd1071efb208d9917fed4be5af38f541baadf8fc1f44c197b5 0x5dc2ad55b9363946f2b365329e5fe5c291d44453cdff64dee1cfd2b463ebed7f 0x75ad381ab34fd134ea4c569ec41a5f47f4fee13b09f0534cb07ee83f60785f3c,northwind -0.40; printhouse +0.20; cargoco +0.20,\"target ClearingHouse.settle, cap 0.50, daily 1.00\",,,\nsettle,\"moved 0.40 instead of 2.40 (83.3% less), gas 333296\",0xace332ff61421ebd1071efb208d9917fed4be5af38f541baadf8fc1f44c197b5 0x5dc2ad55b9363946f2b365329e5fe5c291d44453cdff64dee1cfd2b463ebed7f 0x75ad381ab34fd134ea4c569ec41a5f47f4fee13b09f0534cb07ee83f60785f3c,northwind -0.40; printhouse +0.20; cargoco +0.20,\"target ClearingHouse.settle, cap 0.50, daily 1.00\",0xf7b540a8097e614bb311786b26587bc9ea5cee7da90cca0b4bc547da1731dc64,0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3,https://explorer-test.qday.info/tx/0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3\n"
+  },
+  "retry": {
+    "at": "2026-12-10T04:06:55.694Z",
+    "steps": [
+      {
+        "step": "lower balance",
+        "result": "northwind account set to 0.30 tUSD8",
+        "txHash": "0xae4867c0d45ebb64e501a3c5d23d40a3f8d3419f664de4ef6fa999e5220d66a6",
+        "link": "https://explorer-test.qday.info/tx/0xae4867c0d45ebb64e501a3c5d23d40a3f8d3419f664de4ef6fa999e5220d66a6"
+      },
+      {
+        "step": "simulate",
+        "result": "needs 0.10 more tUSD8, nothing sent"
+      },
+      {
+        "step": "gas top-up",
+        "result": "0.02 tQDAY -> 0xCdAb426a9E1212aa7F417F0D2Ce7877C7Ac07725",
+        "txHash": "0x2bd89918df6260d1d5372ec66640d0441ef9ee101d57d47f3deb7664c8c48705",
+        "link": "https://explorer-test.qday.info/tx/0x2bd89918df6260d1d5372ec66640d0441ef9ee101d57d47f3deb7664c8c48705"
+      },
+      {
+        "step": "top-up",
+        "result": "owner sent 0.10 tUSD8 to the northwind account",
+        "txHash": "0x1bd913ec0d61f5e51c824d05a11bdb05986a85f42088242b4d2ef4705f80e55d",
+        "link": "https://explorer-test.qday.info/tx/0x1bd913ec0d61f5e51c824d05a11bdb05986a85f42088242b4d2ef4705f80e55d"
+      },
+      {
+        "step": "simulate",
+        "result": "ok: settle succeeds as the payer account"
+      },
+      {
+        "step": "retry",
+        "result": "moved 0.40 instead of 2.40 (83.3% less), gas 281056",
+        "txHash": "0x207fcfac4fbd080c1001bd053fddd9251733270e1108ce192796db83ea54173c",
+        "link": "https://explorer-test.qday.info/tx/0x207fcfac4fbd080c1001bd053fddd9251733270e1108ce192796db83ea54173c"
+      },
+      {
+        "step": "error",
+        "result": "These invoices were already settled. Nothing was sent again."
+      }
+    ]
+  }
+}

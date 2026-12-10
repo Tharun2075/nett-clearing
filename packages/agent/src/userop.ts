@@ -1,10 +1,9 @@
 /**
  * ERC-4337 v0.7 plumbing for NettAccount (format: work/USEROP-FORMAT.md).
  * REUSE: packing, userOpHash, gas estimation and receipt polling -> viem/account-abstraction (MIT).
- * Own code here is only the NettAccount signature layout (owner 65 bytes / session 85 bytes).
+ * Own code here is only the NettAccount wiring: owner and session keys both sign a plain 65-byte personal_sign.
  */
 import {
-  concat,
   decodeFunctionData,
   encodeFunctionData,
   http,
@@ -73,7 +72,8 @@ export async function toNettAccount(a: NettAccountArgs): Promise<SmartAccount> {
     if (!factory || !owner) throw new Error("NettAccount: need address, or factory + owner");
     address = (await client.readContract({ address: factory, abi: nettAccountFactoryAbi, functionName: "getAddress", args: [owner, salt] })) as Address;
   }
-  const wrap = (sig: Hex): Hex => (mode === "session" ? concat([signer.address, sig]) : sig);
+  // NettAccount recovers the signer from a plain 65-byte ECDSA signature (owner or session key alike).
+  const wrap = (sig: Hex): Hex => sig;
 
   return toSmartAccount({
     client,

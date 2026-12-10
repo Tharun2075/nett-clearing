@@ -34,6 +34,12 @@ export const ERROR_TEXT: Record<string, string> = {
   WrongSelector: "The agent key may only call settle. This call was blocked.",
   SessionRevoked: "The agent key was revoked by the owner. It can no longer act.",
   SessionExpired: "The agent key's permission has expired.",
+  UnknownSession: "This key was never given permission on the account.",
+  ValueNotAllowed: "The agent key may not send native coins. This call was blocked.",
+  UnknownInvoice: "One of the invoices is not registered.",
+  DuplicateInvoice: "The same invoice appears twice.",
+  EmptyCycle: "No invoices were given.",
+  NotBusinessAccount: "Only the business's own account can do this.",
 };
 
 /** Find a known custom error name anywhere in a viem/bundler error (revert data or message text). */
@@ -50,7 +56,9 @@ export function errorName(e: unknown): string | undefined {
       /* not one of ours */
     }
   }
-  return Object.keys(ERROR_TEXT).find((n) => new RegExp(`\\b${n}\\b`).test(text));
+  const named = Object.keys(ERROR_TEXT).find((n) => new RegExp(`\\b${n}\\b`).test(text));
+  // The session expiry is packed into validationData, so the EntryPoint rejects with AA22.
+  return named ?? (/\bAA22\b/.test(text) ? "SessionExpired" : undefined);
 }
 
 export function plainError(e: unknown): { name?: string; text: string } {
@@ -62,7 +70,7 @@ export function plainError(e: unknown): { name?: string; text: string } {
 export const encodeSettle = (ids: readonly Hex[], maxDebit: bigint, deadline: bigint): Hex =>
   encodeFunctionData({ abi: clearingHouseAbi, functionName: "settle", args: [ids as Hex[], maxDebit, deadline] });
 
-/** All invoices registered since fromBlock that are still Registered (chunked, <=1000 blocks per request). */
+/** All invoices registered since fromBlock that are still Registered and already due (chunked, <=1000 blocks per request). */
 export async function openInvoices(client: Client, d: Deployments, fromBlock?: bigint): Promise<OpenInvoice[]> {
   const event = getAbiItem({ abi: invoiceBookAbi, name: "InvoiceRegistered" });
   const logs = await getLogsChunked(client, {
@@ -71,10 +79,14 @@ export async function openInvoices(client: Client, d: Deployments, fromBlock?: b
     fromBlock: fromBlock ?? BigInt(d.deployBlock),
   });
   const out: OpenInvoice[] = [];
+  const now = BigInt(Math.floor(Date.now() / 1000));
   for (const l of logs as unknown as { args: { id: Hex; debtor: Hex; creditor: Hex; amount: bigint } }[]) {
     const { id, debtor, creditor, amount } = l.args;
     const st = await invoiceStatus(client, d, id);
-    if (st === "Registered") out.push({ id, debtor, creditor, amount });
+    if (st !== "Registered") continue;
+    // ClearingHouse reverts NotDue for the whole batch, so invoices not due yet wait for a later run.
+    const inv = (await client.readContract({ address: d.contracts.InvoiceBook, abi: invoiceBookAbi, functionName: "getInvoice", args: [id] })) as { dueDate: bigint };
+    if (inv.dueDate <= now) out.push({ id, debtor, creditor, amount });
   }
   return out;
 }
@@ -116,11 +128,10 @@ export async function policy(client: Client, d: Deployments, business: Hex) {
   const r = (await client.readContract({
     address: d.contracts.ClearingHouse,
     abi: clearingHouseAbi,
-    functionName: "policies",
+    functionName: "policyOf",
     args: [business],
-  })) as readonly [boolean, bigint, bigint, bigint, bigint, bigint];
-  const [enabled, perSettlementCap, dailyCap, validUntil, spentToday, dayStart] = r;
-  return { enabled, perSettlementCap, dailyCap, validUntil, spentToday, dayStart };
+  })) as { enabled: boolean; perSettlementCap: bigint; dailyCap: bigint; validUntil: bigint; spentToday: bigint; dayStart: bigint };
+  return r;
 }
 
 export async function tokenState(client: Client, owner: Address, spender: Address) {
@@ -152,7 +163,7 @@ export async function preflight(
     if (p.validUntil !== 0n && p.validUntil < now) return { ok: false, name: "PolicyExpired", reason: ERROR_TEXT.PolicyExpired! };
     if (a.maxDebit > p.perSettlementCap) return { ok: false, name: "CapExceeded", reason: ERROR_TEXT.CapExceeded! };
   } catch {
-    /* policies() getter name may differ in the deployed ABI; the eth_call below still enforces it */
+    /* policy read failed; the eth_call below still enforces it */
   }
   try {
     await client.call({ account: a.payerAccount, to: d.contracts.ClearingHouse, data: encodeSettle(a.ids, a.maxDebit, a.deadline) });

@@ -1,0 +1,78 @@
+{
+  "command": "seed",
+  "chainId": 44005,
+  "at": "2026-12-10T03:59:24.378Z",
+  "mode": "nett",
+  "businesses": {
+    "northwind": {
+      "label": "northwind",
+      "id": "0xbee44a5429e16306eb204492e16d6095d0d830ec1afd4866c9797a74261a569b",
+      "owner": "0xCdAb426a9E1212aa7F417F0D2Ce7877C7Ac07725",
+      "account": "0xEb0E221A72e1b0839A37Fb681Fe91D0a001C433f"
+    },
+    "printhouse": {
+      "label": "printhouse",
+      "id": "0x41e4426067e0b21390d0eb53cec963c2c76ccbb43d13a2243f327ee07f72ffd0",
+      "owner": "0xD3C8Cc1388ef7c43D5B56255284a51ae9c73c1cD",
+      "account": "0x6107259F028443c32dCFe68b8320Dd731bb7f87d"
+    },
+    "cargoco": {
+      "label": "cargoco",
+      "id": "0x9463c7c5743abd2ea410bb3819ffa10ad1348274ba85870b54e34e86e046248a",
+      "owner": "0xF37bBEacC89e0382AD442e6eA242B67638E6bcAB",
+      "account": "0x3f65aBABBc0b530d42AE10834B46646c5d290CD5"
+    }
+  },
+  "invoiceIds": [
+    "0xace332ff61421ebd1071efb208d9917fed4be5af38f541baadf8fc1f44c197b5",
+    "0x5dc2ad55b9363946f2b365329e5fe5c291d44453cdff64dee1cfd2b463ebed7f",
+    "0x75ad381ab34fd134ea4c569ec41a5f47f4fee13b09f0534cb07ee83f60785f3c"
+  ],
+  "steps": [
+    {
+      "step": "setup northwind",
+      "result": "account 0xEb0E221A72e1b0839A37Fb681Fe91D0a001C433f registered, policy + session key set",
+      "policy": "target ClearingHouse.settle, cap 0.50, daily 1.00",
+      "userOpHash": "0xe1927854016a072dc7566bac38a636a6486a1da1049685d1872cd0711d9487b9",
+      "txHash": "0xd3cdd81c2add514d7747bafd9a26922c43cc5eed7fe6eb5e8aeaa901b3a88a79",
+      "link": "https://explorer-test.qday.info/tx/0xd3cdd81c2add514d7747bafd9a26922c43cc5eed7fe6eb5e8aeaa901b3a88a79"
+    },
+    {
+      "step": "setup printhouse",
+      "result": "account 0x6107259F028443c32dCFe68b8320Dd731bb7f87d registered, policy + session key set",
+      "policy": "target ClearingHouse.settle, cap 0.50, daily 1.00",
+      "userOpHash": "0x50cda9eed4dc791fd427f44cab62c880b2c71919015dbf96460f1ee3dff6b212",
+      "txHash": "0x6914fc76763a681fff9754f92022f913392b8c2bf2a4cfccc40672ff7c022b5a",
+      "link": "https://explorer-test.qday.info/tx/0x6914fc76763a681fff9754f92022f913392b8c2bf2a4cfccc40672ff7c022b5a"
+    },
+    {
+      "step": "setup cargoco",
+      "result": "account 0x3f65aBABBc0b530d42AE10834B46646c5d290CD5 registered, policy + session key set",
+      "policy": "target ClearingHouse.settle, cap 0.50, daily 1.00",
+      "userOpHash": "0xb8535d6160d177b9ff29c9da9e955289d4f5a86bcaec31dcb405ce0944b7c896",
+      "txHash": "0x10e018b8e741b1337998d26600dfb7073c196f91edf3b2cdf17a40c44520e29e",
+      "link": "https://explorer-test.qday.info/tx/0x10e018b8e741b1337998d26600dfb7073c196f91edf3b2cdf17a40c44520e29e"
+    },
+    {
+      "step": "invoice",
+      "result": "northwind owes printhouse 1.00 tUSD8",
+      "invoiceIds": "0xace332ff61421ebd1071efb208d9917fed4be5af38f541baadf8fc1f44c197b5",
+      "txHash": "0xe44969d384c688e8809510937083dcc2cd4ea9adaebeef5ea34cf51078c8d483",
+      "link": "https://explorer-test.qday.info/tx/0xe44969d384c688e8809510937083dcc2cd4ea9adaebeef5ea34cf51078c8d483"
+    },
+    {
+      "step": "invoice",
+      "result": "printhouse owes cargoco 0.80 tUSD8",
+      "invoiceIds": "0x5dc2ad55b9363946f2b365329e5fe5c291d44453cdff64dee1cfd2b463ebed7f",
+      "txHash": "0x6b92e3243593cfb0dcc603f6c3155eda588897dc1e991b3af25cbfc4bdda5d0c",
+      "link": "https://explorer-test.qday.info/tx/0x6b92e3243593cfb0dcc603f6c3155eda588897dc1e991b3af25cbfc4bdda5d0c"
+    },
+    {
+      "step": "invoice",
+      "result": "cargoco owes northwind 0.60 tUSD8",
+      "invoiceIds": "0x75ad381ab34fd134ea4c569ec41a5f47f4fee13b09f0534cb07ee83f60785f3c",
+      "txHash": "0xe2bb632d824541acf47fceef2fcac8e3e677db4c171e9c24f18f0e63ce18feca",
+      "link": "https://explorer-test.qday.info/tx/0xe2bb632d824541acf47fceef2fcac8e3e677db4c171e9c24f18f0e63ce18feca"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "command": "status",
+  "chainId": 44005,
+  "at": "2026-12-10T03:53:46.046Z",
+  "mode": "nett",
+  "steps": [
+    {
+      "step": "northwind",
+      "result": "account 0xEb0E221A72e1b0839A37Fb681Fe91D0a001C433f not registered; 0.00 tUSD8, allowance 0.00, gas 0 tQDAY"
+    },
+    {
+      "step": "printhouse",
+      "result": "account 0x6107259F028443c32dCFe68b8320Dd731bb7f87d not registered; 0.00 tUSD8, allowance 0.00, gas 0 tQDAY"
+    },
+    {
+      "step": "cargoco",
+      "result": "account 0x3f65aBABBc0b530d42AE10834B46646c5d290CD5 not registered; 0.00 tUSD8, allowance 0.00, gas 0 tQDAY"
+    },
+    {
+      "step": "open invoices",
+      "result": "0; 0 cycle(s) worth settling"
+    },
+    {
+      "step": "agent",
+      "result": "0xb1b4f39debfd90E637F899d7108c6BAa3ac9273d, gas 0.249979 tQDAY"
+    }
+  ]
+}

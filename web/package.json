@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "prebuild": "node scripts/prebuild-data.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

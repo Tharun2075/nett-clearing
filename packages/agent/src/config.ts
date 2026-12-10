@@ -53,7 +53,12 @@ export function loadDeployments(path = process.env.NETT_DEPLOYMENTS ?? resolve(R
   }
   const raw = JSON.parse(readFileSync(path, "utf8"));
   // Accept both { contracts: {...} } and a flat { BusinessRegistry: "0x..", ... } layout.
-  const contracts = raw.contracts ?? raw.addresses ?? raw;
+  const contracts = { ...(raw.contracts ?? raw.addresses ?? raw) };
+  // aevum.json uses camelCase keys (businessRegistry); the agent uses the contract names.
+  for (const [k, v] of Object.entries(contracts)) {
+    const pascal = k.charAt(0).toUpperCase() + k.slice(1);
+    if (!(pascal in contracts)) contracts[pascal] = v;
+  }
   for (const k of ["BusinessRegistry", "InvoiceBook", "ClearingHouse"]) {
     const v = contracts[k];
     const addr = typeof v === "string" ? v : v?.address;

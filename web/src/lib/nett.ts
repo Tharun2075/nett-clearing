@@ -208,7 +208,7 @@ export async function liveRead(d: NettData): Promise<Live> {
   const live: Live = { at: Date.now(), balances: {} };
   try {
     live.block = await publicClient.getBlockNumber();
-    const token = d.contracts.tUSD8 as Address | undefined;
+    const token = (d.contracts.token ?? d.contracts.tUSD8) as Address | undefined;
     if (token) {
       await Promise.all(
         d.businesses.map(async (b) => {

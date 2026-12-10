@@ -1,0 +1,4 @@
+step,result,invoiceIds,nets,policy,userOpHash,txHash,link
+attack: transfer,rejected (WrongTarget): The agent key may only call ClearingHouse.settle. This call was blocked.,,,,,,
+attack: cap 0.90,rejected (CapExceeded): The amount is above the spending cap set for the agent. Nothing was sent.,,,,,,
+balances,unchanged (0.00 / 0.20 / 0.20),,,,,,

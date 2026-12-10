@@ -1,0 +1,4 @@
+step,result,invoiceIds,nets,policy,userOpHash,txHash,link
+revoke,session key 0xb1b4f39debfd90E637F899d7108c6BAa3ac9273d revoked by the owner,,,,0x8b7e2747bfacdd4ac71aab41f6a509fd89dcca689c6fc5c6ed449e1c40e1ea26,0x7911cae77bfc801e47f2454056355e9fb5435c4f88dad54bc61e1db8438e1576,https://explorer-test.qday.info/tx/0x7911cae77bfc801e47f2454056355e9fb5435c4f88dad54bc61e1db8438e1576
+replay,rejected (SessionRevoked): The agent key was revoked by the owner. It can no longer act.,,,,,,
+note,run `nett-agent seed` again to re-grant the session key,,,,,,

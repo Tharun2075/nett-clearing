@@ -17,7 +17,7 @@ AMOUNT      ?= 100
 # `make fork` runs under its own chain ID so wallets and signatures never mix it up with the real testnet.
 FORK_CHAIN  := 440050
 
-.PHONY: help install build test test-fork check anvil fork deploy-local deploy-fork deploy-aevum deal dev
+.PHONY: help install build test test-fork check anvil fork deploy-local deploy-fork deploy-aevum deal dev demo seed run attack revoke retry-demo status
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36mmake %-14s\033[0m %s\n", $$1, $$2}'
@@ -75,3 +75,27 @@ deal: ## `make fork` only: give TO AMOUNT tUSD8 and 10 tQDAY for gas
 
 dev: ## Start the web app on http://localhost:3000
 	pnpm dev
+
+# Nett agent on Aevum testnet. Needs AGENT_PK, NORTHWIND_PK, PRINTHOUSE_PK, CARGOCO_PK in the env
+# (optional FUNDER_PK for gas top-ups). Every command writes runs/<utc>-<cmd>/receipt.json + audit.csv.
+NETT_AGENT := pnpm --silent --filter @nett/agent nett-agent
+
+demo: seed run ## Seed the 3-business invoice cycle, then net and settle it with one session-key UserOp
+
+seed: ## Register businesses, grant the agent's session key, register the 3 demo invoices
+	$(NETT_AGENT) seed
+
+run: ## Find the open cycle, check it, settle it with a session-signed UserOp
+	$(NETT_AGENT) run
+
+attack: ## Show the session key cannot move tokens or exceed its cap (no funds move)
+	$(NETT_AGENT) attack
+
+revoke: ## Owner revokes the session key; a pre-signed agent op then fails with SessionRevoked
+	$(NETT_AGENT) revoke
+
+retry-demo: ## Short balance -> nothing sent -> top-up -> settled -> replay refused
+	$(NETT_AGENT) retry-demo
+
+status: ## Print accounts, balances, policies and open invoices
+	$(NETT_AGENT) status

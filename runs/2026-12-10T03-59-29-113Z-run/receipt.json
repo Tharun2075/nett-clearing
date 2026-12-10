@@ -1,0 +1,34 @@
+{
+  "command": "run",
+  "chainId": 44005,
+  "at": "2026-12-10T03:59:39.248Z",
+  "openInvoices": 3,
+  "steps": [
+    {
+      "step": "detect",
+      "result": "3 open invoices, 1 cycle(s) worth settling"
+    },
+    {
+      "step": "plan",
+      "result": "printhouse -> cargoco -> northwind: 2.40 owed, 0.40 moves; northwind pays",
+      "nets": "northwind -0.40; printhouse +0.20; cargoco +0.20"
+    },
+    {
+      "step": "simulate",
+      "result": "ok: settle succeeds as the payer account",
+      "invoiceIds": "0xace332ff61421ebd1071efb208d9917fed4be5af38f541baadf8fc1f44c197b5 0x5dc2ad55b9363946f2b365329e5fe5c291d44453cdff64dee1cfd2b463ebed7f 0x75ad381ab34fd134ea4c569ec41a5f47f4fee13b09f0534cb07ee83f60785f3c",
+      "nets": "northwind -0.40; printhouse +0.20; cargoco +0.20",
+      "policy": "target ClearingHouse.settle, cap 0.50, daily 1.00"
+    },
+    {
+      "step": "settle",
+      "result": "moved 0.40 instead of 2.40 (83.3% less), gas 333296",
+      "invoiceIds": "0xace332ff61421ebd1071efb208d9917fed4be5af38f541baadf8fc1f44c197b5 0x5dc2ad55b9363946f2b365329e5fe5c291d44453cdff64dee1cfd2b463ebed7f 0x75ad381ab34fd134ea4c569ec41a5f47f4fee13b09f0534cb07ee83f60785f3c",
+      "nets": "northwind -0.40; printhouse +0.20; cargoco +0.20",
+      "policy": "target ClearingHouse.settle, cap 0.50, daily 1.00",
+      "userOpHash": "0xf7b540a8097e614bb311786b26587bc9ea5cee7da90cca0b4bc547da1731dc64",
+      "txHash": "0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3",
+      "link": "https://explorer-test.qday.info/tx/0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3"
+    }
+  ]
+}

@@ -12,7 +12,7 @@ import {
 const ATTACK_WORDS: Record<string, { title: string; plain: string }> = {
   WrongTarget: { title: "Pay a stranger", plain: "The agent tried to send tUSD8 straight to another address. Its key may only call the clearing contract, so the chain said no." },
   CapExceeded: { title: "Take too much", plain: "The agent tried to approve a payment above its 0.50 limit. The limit is checked before any money can move." },
-  SessionRevoked: { title: "Use a revoked key", plain: "After the owner pulled the permission, the agent's old signed order was replayed. It no longer works." },
+  SessionRevoked: { title: "Use a revoked key", plain: "After the owner pulled the permission, the agent signed a new settle order. The account refused it." },
 };
 
 function Hash({ label, value, demo, kind = "tx" }: { label: string; value?: string; demo: boolean; kind?: "tx" | "op" }) {
@@ -77,7 +77,7 @@ export function Dashboard({ initial }: { initial: NettData }) {
           ? await writeContractAsync({ address: account, abi: nettAbi, functionName: "revokeSessionKey", args: [policy.sessionKey as Address] })
           : await writeContractAsync({
               address: account, abi: nettAbi, functionName: "setSessionKey",
-              args: [policy.sessionKey as Address, data.contracts.ClearingHouse as Address, toFunctionSelector("settle(bytes32[],uint256,uint64)"),
+              args: [policy.sessionKey as Address, (data.contracts.clearingHouse ?? data.contracts.ClearingHouse) as Address, toFunctionSelector("settle(bytes32[],uint256,uint64)"),
                 BigInt(Math.round(policy.perSettlementCap * 1e6)), Math.floor(Date.now() / 1000) + 86400],
             });
       await publicClient.waitForTransactionReceipt({ hash });
@@ -93,7 +93,8 @@ export function Dashboard({ initial }: { initial: NettData }) {
   const stay = run.gross - run.netMovement;
   const settled = !!run.steps.settled;
   const status = revoked ? "revoked" : countdown === "expired" ? "expired" : "active";
-  const bal = (k: string, when: "before" | "after") => (when === "before" ? run.balancesBefore[k] : live?.balances[k] ?? run.balancesAfter[k]);
+  const bal = (k: string, when: "before" | "after") => (when === "before" ? run.balancesBefore[k] : run.balancesAfter[k]);
+  const showLive = !!live && !data.demo && !live.error && Object.keys(live.balances).length > 0;
   const receivers = Object.entries(run.nets).filter(([, n]) => n > 0);
 
   return (
@@ -208,13 +209,14 @@ export function Dashboard({ initial }: { initial: NettData }) {
         <div className="tablewrap">
           <table>
             <caption className="sr">tUSD8 balances before and after settlement</caption>
-            <thead><tr><th scope="col">Business</th><th scope="col" className="r">Before</th><th scope="col" className="r">After{live && !data.demo ? " (live)" : ""}</th><th scope="col" className="r">Net</th></tr></thead>
+            <thead><tr><th scope="col">Business</th><th scope="col" className="r">Before</th><th scope="col" className="r">After</th>{showLive && <th scope="col" className="r">Now (live)</th>}<th scope="col" className="r">Net</th></tr></thead>
             <tbody>
               {data.businesses.map((b) => (
                 <tr key={b.key}>
                   <th scope="row">{b.name}</th>
                   <td className="r">{fmt(toAmount(bal(b.key, "before")))}</td>
                   <td className="r">{fmt(toAmount(bal(b.key, "after")))}</td>
+                  {showLive && <td className="r">{fmt(live!.balances[b.key] ?? 0)}</td>}
                   <td className={`r ${(run.nets[b.key] ?? 0) < 0 ? "neg" : "pos"}`}>{fmt(run.nets[b.key] ?? 0, true)}</td>
                 </tr>
               ))}

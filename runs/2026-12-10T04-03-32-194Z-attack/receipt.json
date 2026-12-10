@@ -1,0 +1,19 @@
+{
+  "command": "attack",
+  "chainId": 44005,
+  "at": "2026-12-10T04:03:35.285Z",
+  "steps": [
+    {
+      "step": "attack: transfer",
+      "result": "rejected (WrongTarget): The agent key may only call ClearingHouse.settle. This call was blocked."
+    },
+    {
+      "step": "attack: cap 0.90",
+      "result": "rejected (CapExceeded): The amount is above the spending cap set for the agent. Nothing was sent."
+    },
+    {
+      "step": "balances",
+      "result": "unchanged (0.00 / 0.20 / 0.20)"
+    }
+  ]
+}
