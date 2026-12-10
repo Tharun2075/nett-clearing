@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toFunctionSelector, type Address } from "viem";
-import { useAccount, useConnect, useDisconnect, useWriteContract } from "wagmi";
+import { useAccount, useConnect, useDisconnect, useSwitchChain, useWriteContract } from "wagmi";
 import { InvoiceGraph } from "./InvoiceGraph";
+import { ReviewDialog, type ActionKind, type ReviewInfo } from "./ReviewDialog";
+import { Tour } from "./Tour";
+import { TxStatus, type TxState } from "./TxStatus";
 import {
-  ERRORS, STEP_KEYS, STEP_LABEL, addrUrl, buildCsv, explainError, fmt, isHash, liveRead, nettAbi, publicClient,
+  CHAIN_ID, ERRORS, STEP_KEYS, STEP_LABEL, addrUrl, buildCsv, explainError, fmt, isHash, liveRead, nettAbi, publicClient,
   savedPct, short, toAmount, txUrl, type Live, type NettData,
 } from "@/lib/nett";
 
@@ -14,6 +17,11 @@ const ATTACK_WORDS: Record<string, { title: string; plain: string }> = {
   CapExceeded: { title: "Take too much", plain: "The agent tried to approve a payment above its 0.50 limit. The limit is checked before any money can move." },
   SessionRevoked: { title: "Use a revoked key", plain: "After the owner pulled the permission, the agent replayed a settle order it had signed before. The account refused it." },
 };
+
+const SETTLE_SELECTOR = toFunctionSelector("settle(bytes32[],uint256,uint64)");
+const PREVIEWS = ["review", "pending", "error", "wrongnet"] as const;
+type Preview = (typeof PREVIEWS)[number];
+const SAMPLE_HASH = "0x" + "0".repeat(64);
 
 function Hash({ label, value, demo, kind = "tx" }: { label: string; value?: string; demo: boolean; kind?: "tx" | "op" }) {
   if (!value) return null;
@@ -45,7 +53,9 @@ export function Dashboard({ initial }: { initial: NettData }) {
   const { run, policy } = data;
   const [live, setLive] = useState<Live | null>(null);
   const [revoked, setRevoked] = useState(!!policy.revoked);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string; hash?: string } | null>(null);
+  const [review, setReview] = useState<ReviewInfo | null>(null);
+  const [tx, setTx] = useState<TxState | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const chainPolicy = live?.policy;
   const countdown = useCountdown(chainPolicy?.validUntil ?? policy.validUntil);
   const nm = (k: string) => data.businesses.find((b) => b.key === k)?.name ?? k;
@@ -62,31 +72,68 @@ export function Dashboard({ initial }: { initial: NettData }) {
     return () => { stop = true; clearInterval(t); };
   }, [data]);
 
-  const { address, isConnected } = useAccount();
+  const { address, isConnected: walletConnected, chainId: walletChain } = useAccount();
+  const { switchChain, isPending: switching } = useSwitchChain();
   const { connect, connectors, isPending: connecting } = useConnect();
   const { disconnect } = useDisconnect();
   const { writeContractAsync, isPending: writing } = useWriteContract();
+  const busy = writing || tx?.state === "sign" || tx?.state === "pending";
   const account = data.businesses.find((b) => b.key === policy.business)?.account as Address | undefined;
   const canWrite = !data.demo && !!account && !!policy.sessionKey;
 
-  async function act(kind: "revoke" | "renew") {
-    setMsg(null);
+  const house = (data.contracts.clearingHouse ?? data.contracts.ClearingHouse) as Address | undefined;
+  const accountName = nm(policy.business);
+
+  // ?preview=review|pending|error|wrongnet renders each state with sample content, no wallet needed (for screenshots).
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get("preview");
+    if (!p || !(PREVIEWS as readonly string[]).includes(p)) return;
+    setPreview(p as Preview);
+    if (p === "review") setReview(reviewInfo("revoke"));
+    if (p === "pending") setTx({ state: "pending", label: "Revoke", hash: isHash(run.txHash) ? run.txHash : SAMPLE_HASH });
+    if (p === "error") setTx({ state: "error", label: "Revoke", text: explainError(new Error("User rejected the request."), { retry: "Revoke" }) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const isConnected = walletConnected || !!preview;
+  const wrongChain = preview === "wrongnet" ? 1 : walletConnected && walletChain !== undefined && walletChain !== CHAIN_ID ? walletChain : null;
+
+  function reviewInfo(kind: ActionKind): ReviewInfo {
+    return {
+      kind, accountName, account: account ?? "", sessionKey: policy.sessionKey ?? "", house, selector: SETTLE_SELECTOR,
+      cap: chainPolicy?.maxDebit || policy.perSettlementCap,
+      until: kind === "renew" ? Math.floor(Date.now() / 1000) + 86400 : undefined,
+    };
+  }
+
+  async function act(info: ReviewInfo) {
+    setReview(null);
+    const label = info.kind === "revoke" ? "Revoke" : "Renew";
+    if (preview) { setTx({ state: "sign", label }); return; }
+    const ctx = { wallet: address, account, accountName, retry: label };
+    let hash: `0x${string}` | undefined;
+    setTx({ state: "sign", label });
     try {
       if (!account || !policy.sessionKey) throw new Error("not configured");
-      const hash =
-        kind === "revoke"
-          ? await writeContractAsync({ address: account, abi: nettAbi, functionName: "revokeSessionKey", args: [policy.sessionKey as Address] })
+      hash =
+        info.kind === "revoke"
+          ? await writeContractAsync({ chainId: CHAIN_ID, address: account, abi: nettAbi, functionName: "revokeSessionKey", args: [policy.sessionKey as Address] })
           : await writeContractAsync({
-              address: account, abi: nettAbi, functionName: "setSessionKey",
-              args: [policy.sessionKey as Address, (data.contracts.clearingHouse ?? data.contracts.ClearingHouse) as Address, toFunctionSelector("settle(bytes32[],uint256,uint64)"),
-                BigInt(Math.round(policy.perSettlementCap * 1e6)), Math.floor(Date.now() / 1000) + 86400],
+              chainId: CHAIN_ID, address: account, abi: nettAbi, functionName: "setSessionKey",
+              args: [policy.sessionKey as Address, house as Address, SETTLE_SELECTOR, BigInt(Math.round(info.cap * 1e6)), info.until ?? Math.floor(Date.now() / 1000) + 86400],
             });
-      await publicClient.waitForTransactionReceipt({ hash });
-      setRevoked(kind === "revoke");
+      setTx({ state: "pending", label, hash });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      const block = receipt.blockNumber.toString();
+      if (receipt.status !== "success") { setTx({ state: "failed", label, hash, block }); return; }
+      setRevoked(info.kind === "revoke");
+      setTx({
+        state: "confirmed", label, hash, block,
+        done: info.kind === "revoke" ? "Agent permission revoked. Its old orders now fail with SessionRevoked." : "Agent permission renewed for 24 hours.",
+      });
       setLive(await liveRead(data));
-      setMsg({ ok: true, text: kind === "revoke" ? "Agent permission revoked. Its old orders now fail with SessionRevoked." : "Agent permission renewed for 24 hours.", hash });
     } catch (e) {
-      setMsg({ ok: false, text: explainError(e) });
+      setTx({ state: "error", label, text: explainError(e, ctx), hash });
     }
   }
 
@@ -109,18 +156,27 @@ export function Dashboard({ initial }: { initial: NettData }) {
         </p>
       )}
 
-      <section className="hero" aria-labelledby="h1">
+      {wrongChain !== null && (
+        <div className="banner warnnet" role="alert">
+          {preview === "wrongnet" && <span className="pill preview">Preview: sample</span>}
+          <p><strong>Wrong network:</strong> your wallet is on chain {wrongChain}. Switch to Aevum Testnet ({CHAIN_ID}).</p>
+          <button type="button" disabled={switching} onClick={() => { if (!preview) switchChain({ chainId: CHAIN_ID }); }}>{switching ? "Switching…" : "Switch to Aevum Testnet"}</button>
+        </div>
+      )}
+
+      <section className="hero" id="s-hero" aria-labelledby="h1">
         <div>
           <p className="eyebrow">Autonomous clearing agent</p>
           <h1 id="h1">Three businesses owe each other {fmt(run.gross)}. Nett moves {fmt(run.netMovement)}.</h1>
           <p className="lede">
             Nett finds the circle of invoices, nets it, and settles it with one payment inside limits the business owner set. It can settle valid invoices. It cannot invent an invoice, change a payee or exceed its mandate.
           </p>
+          <Tour data={data} attackTitle={(n) => ATTACK_WORDS[n]?.title ?? n} />
         </div>
         <InvoiceGraph data={data} />
       </section>
 
-      <section className="panel" aria-labelledby="plan">
+      <section className="panel" id="s-plan" aria-labelledby="plan">
         <h2 id="plan">The agent's plan</h2>
         <p className="big"><span className="num">{fmt(run.gross)}</span> owed. <span className="num hl">{fmt(run.netMovement)}</span> moves. <span className="num">{fmt(stay)}</span> stays in your accounts.</p>
         <div className="meter" role="img" aria-label={`${pct} percent less money moved`}>
@@ -138,7 +194,7 @@ export function Dashboard({ initial }: { initial: NettData }) {
         <p className="fine">Invoice memos are untrusted text. The agent reads amounts and parties from the signed invoices, never from the memo.</p>
       </section>
 
-      <section className="panel" aria-labelledby="policy">
+      <section className="panel" id="s-policy" aria-labelledby="policy">
         <div className="row"><h2 id="policy">What the agent is allowed to do</h2><span className={`pill ${status}`}>{status}</span></div>
         <p className="fine">{fromChain ? `Read live from the chain${live?.block ? `, block ${live.block.toString()}` : ""}.` : live || data.demo ? "From the demo run: the chain could not be read." : "Reading the chain…"}</p>
         <dl className="kv">
@@ -155,23 +211,20 @@ export function Dashboard({ initial }: { initial: NettData }) {
             </button>
           ) : (
             <>
-              <button type="button" className="danger" disabled={!canWrite || writing || status === "revoked"} onClick={() => act("revoke")}>Revoke agent</button>
-              <button type="button" className="secondary" disabled={!canWrite || writing} onClick={() => act("renew")}>Renew 24 h</button>
-              <button type="button" className="ghost" onClick={() => disconnect()}>Disconnect {address?.slice(0, 6)}…</button>
+              <button type="button" className="danger" disabled={!(canWrite || preview) || busy || wrongChain !== null || status === "revoked"} onClick={() => setReview(reviewInfo("revoke"))}>Revoke agent</button>
+              <button type="button" className="secondary" disabled={!(canWrite || preview) || busy || wrongChain !== null} onClick={() => setReview(reviewInfo("renew"))}>Renew 24 h</button>
+              {walletConnected && <button type="button" className="ghost" onClick={() => disconnect()}>Disconnect {address?.slice(0, 6)}…</button>}
             </>
           )}
         </div>
         <p className="fine">
-          {isConnected ? (canWrite ? "Only the business owner's wallet can sign these." : "Revoke is live once a real deployment is present.") : "Viewing is open to anyone. A wallet is only needed to revoke or renew."}
+          {wrongChain !== null ? "Revoke and Renew are off until your wallet is on Aevum Testnet." : isConnected ? (canWrite || preview ? "Only the business owner's wallet can sign these." : "Revoke is live once a real deployment is present.") : "Viewing is open to anyone. A wallet is only needed to revoke or renew."}
         </p>
-        {msg && (
-          <p className={msg.ok ? "note ok" : "note bad"} role="status">
-            {msg.text} {msg.hash && <a href={txUrl(msg.hash)} target="_blank" rel="noreferrer">View on explorer</a>}
-          </p>
-        )}
+        <TxStatus tx={tx} preview={!!preview} />
+        <ReviewDialog info={review} preview={!!preview} onConfirm={() => review && act(review)} onCancel={() => setReview(null)} />
       </section>
 
-      <section className="panel" aria-labelledby="tl">
+      <section className="panel" id="s-tl" aria-labelledby="tl">
         <h2 id="tl">What happened, step by step</h2>
         <ol className="timeline">
           {STEP_KEYS.map((k) => {
@@ -191,7 +244,7 @@ export function Dashboard({ initial }: { initial: NettData }) {
         </ol>
       </section>
 
-      <section className="panel" aria-labelledby="atk">
+      <section className="panel" id="s-atk" aria-labelledby="atk">
         <h2 id="atk">Attacks refused</h2>
         <p className="muted">Each of these was tried on purpose. Each was stopped before money moved.</p>
         <ul className="attacks">
@@ -209,7 +262,7 @@ export function Dashboard({ initial }: { initial: NettData }) {
         </ul>
       </section>
 
-      <section className="panel" aria-labelledby="proof">
+      <section className="panel" id="s-proof" aria-labelledby="proof">
         <h2 id="proof">Proof</h2>
         <div className="tablewrap">
           <table>

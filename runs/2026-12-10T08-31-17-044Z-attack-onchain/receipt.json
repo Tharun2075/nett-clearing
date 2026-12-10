@@ -1,0 +1,97 @@
+{
+  "command": "attack-onchain",
+  "chainId": 44005,
+  "at": "2026-12-10T08:31:17.079Z",
+  "agent": "0xb1b4f39debfd90E637F899d7108c6BAa3ac9273d",
+  "entryPoint": "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
+  "balancesBefore": [
+    {
+      "label": "northwind",
+      "account": "0xEb0E221A72e1b0839A37Fb681Fe91D0a001C433f",
+      "tUSD8": "0.00"
+    },
+    {
+      "label": "printhouse",
+      "account": "0x6107259F028443c32dCFe68b8320Dd731bb7f87d",
+      "tUSD8": "0.40"
+    },
+    {
+      "label": "cargoco",
+      "account": "0x3f65aBABBc0b530d42AE10834B46646c5d290CD5",
+      "tUSD8": "0.40"
+    }
+  ],
+  "balancesAfter": [
+    {
+      "label": "northwind",
+      "account": "0xEb0E221A72e1b0839A37Fb681Fe91D0a001C433f",
+      "tUSD8": "0.00"
+    },
+    {
+      "label": "printhouse",
+      "account": "0x6107259F028443c32dCFe68b8320Dd731bb7f87d",
+      "tUSD8": "0.40"
+    },
+    {
+      "label": "cargoco",
+      "account": "0x3f65aBABBc0b530d42AE10834B46646c5d290CD5",
+      "tUSD8": "0.40"
+    }
+  ],
+  "balancesUnchanged": true,
+  "steps": [
+    {
+      "step": "before",
+      "result": "northwind 0.00 / printhouse 0.40 / cargoco 0.40 tUSD8; agent gas 0.24514411 tQDAY"
+    },
+    {
+      "step": "session key on northwind",
+      "result": "revoked; cap 0.50 tUSD8; valid until 2026-12-17T04:42:26.000Z",
+      "account": "0xEb0E221A72e1b0839A37Fb681Fe91D0a001C433f"
+    },
+    {
+      "step": "session key on printhouse",
+      "result": "live; cap 0.50 tUSD8; valid until 2026-12-17T04:42:38.000Z",
+      "account": "0x6107259F028443c32dCFe68b8320Dd731bb7f87d"
+    },
+    {
+      "step": "session key on cargoco",
+      "result": "live; cap 0.50 tUSD8; valid until 2026-12-17T04:42:45.000Z",
+      "account": "0x3f65aBABBc0b530d42AE10834B46646c5d290CD5"
+    },
+    {
+      "step": "over cap (0.90 > 0.50) on printhouse",
+      "result": "mined and REVERTED on chain: FailedOpWithRevert(0, \"AA23 reverted\", CapExceeded())",
+      "account": "0x6107259F028443c32dCFe68b8320Dd731bb7f87d",
+      "txHash": "0x031c0213d3c9f00815cae915e6319379a53f2b4bd2cd2f0688dd72de35a0cd55",
+      "status": "reverted",
+      "gasUsed": "59076",
+      "block": "5341807",
+      "link": "https://explorer-test.qday.info/tx/0x031c0213d3c9f00815cae915e6319379a53f2b4bd2cd2f0688dd72de35a0cd55"
+    },
+    {
+      "step": "transfer to 0x…dEaD from printhouse",
+      "result": "mined and REVERTED on chain: FailedOpWithRevert(0, \"AA23 reverted\", WrongTarget())",
+      "account": "0x6107259F028443c32dCFe68b8320Dd731bb7f87d",
+      "txHash": "0xab5b828c644f6af2d9a3386a9e29b9ab9797d7bc51039ef87aa791c132bb4636",
+      "status": "reverted",
+      "gasUsed": "57828",
+      "block": "5341811",
+      "link": "https://explorer-test.qday.info/tx/0xab5b828c644f6af2d9a3386a9e29b9ab9797d7bc51039ef87aa791c132bb4636"
+    },
+    {
+      "step": "settle after revoke on northwind",
+      "result": "mined and REVERTED on chain: FailedOpWithRevert(0, \"AA23 reverted\", SessionRevoked())",
+      "account": "0xEb0E221A72e1b0839A37Fb681Fe91D0a001C433f",
+      "txHash": "0x69d8737ab6cc15d3a38e588c11ea747f3f68cd5208a07707f135c02c36e76c55",
+      "status": "reverted",
+      "gasUsed": "57480",
+      "block": "5341818",
+      "link": "https://explorer-test.qday.info/tx/0x69d8737ab6cc15d3a38e588c11ea747f3f68cd5208a07707f135c02c36e76c55"
+    },
+    {
+      "step": "after",
+      "result": "northwind 0.00 / printhouse 0.40 / cargoco 0.40 tUSD8: UNCHANGED; agent paid 0.000174384 tQDAY gas"
+    }
+  ]
+}

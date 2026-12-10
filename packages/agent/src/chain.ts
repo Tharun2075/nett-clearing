@@ -3,7 +3,7 @@
  * quote(), eth_call simulation of settle as the payer account, balance/allowance/policy checks,
  * and plain-language messages for every SPEC custom error.
  */
-import { getLogsChunked } from "@aevum-kit/aevum";
+import { getLogsChunked, normalizeLogs, type KeyedLog, type NormalizedLogs } from "@aevum-kit/aevum";
 import {
   BaseError,
   ContractFunctionRevertedError,
@@ -70,17 +70,28 @@ export function plainError(e: unknown): { name?: string; text: string } {
 export const encodeSettle = (ids: readonly Hex[], maxDebit: bigint, deadline: bigint): Hex =>
   encodeFunctionData({ abi: clearingHouseAbi, functionName: "settle", args: [ids as Hex[], maxDebit, deadline] });
 
+export type InvoiceLog = KeyedLog & { args: { id: Hex; debtor: Hex; creditor: Hex; amount: bigint } };
+
+/**
+ * Watcher boundary for InvoiceRegistered logs: each log is ingested once by `transactionHash:logIndex`
+ * (pass the same `seen` set across polls), and zero-value records are refused here, before the planner.
+ * The contracts still revert ZeroAmount and the planner still skips amount <= 0; this is the first of three checks.
+ */
+export const normalizeInvoiceLogs = (logs: readonly InvoiceLog[], seen?: Set<string>): NormalizedLogs<InvoiceLog> =>
+  normalizeLogs(logs, { amountOf: (l) => l.args.amount, seen });
+
 /** All invoices registered since fromBlock that are still Registered and already due (chunked, <=1000 blocks per request). */
-export async function openInvoices(client: Client, d: Deployments, fromBlock?: bigint): Promise<OpenInvoice[]> {
+export async function openInvoices(client: Client, d: Deployments, fromBlock?: bigint, seen?: Set<string>): Promise<OpenInvoice[]> {
   const event = getAbiItem({ abi: invoiceBookAbi, name: "InvoiceRegistered" });
-  const logs = await getLogsChunked(client, {
+  const raw = await getLogsChunked(client, {
     address: d.contracts.InvoiceBook,
     event: event as never,
     fromBlock: fromBlock ?? BigInt(d.deployBlock),
   });
+  const { logs } = normalizeInvoiceLogs(raw as unknown as InvoiceLog[], seen);
   const out: OpenInvoice[] = [];
   const now = BigInt(Math.floor(Date.now() / 1000));
-  for (const l of logs as unknown as { args: { id: Hex; debtor: Hex; creditor: Hex; amount: bigint } }[]) {
+  for (const l of logs) {
     const { id, debtor, creditor, amount } = l.args;
     const st = await invoiceStatus(client, d, id);
     if (st !== "Registered") continue;

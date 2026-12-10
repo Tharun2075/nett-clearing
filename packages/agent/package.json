@@ -11,6 +11,8 @@
   "scripts": {
     "nett-agent": "tsx src/cli.ts",
     "smoke": "tsx src/smoke.ts",
+    "attack-onchain": "tsx src/attack-onchain.ts",
+    "attack-memo": "tsx src/attack-memo.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

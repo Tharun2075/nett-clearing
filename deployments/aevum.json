@@ -11,6 +11,8 @@
   },
   "chainId": 44005,
   "deployBlock": 5333297,
+  "deployedCommit": "78c98945e2bdec6a54345407314c72a118ab0dff",
+  "deployedCommitUrl": "https://github.com/Tharun2075/nett-clearing/commit/78c98945e2bdec6a54345407314c72a118ab0dff",
   "txHashes": {
     "BusinessRegistry": "0x4c8c02ff7a8900735716c10ed154f0b843b7653a963d163c7933ff0497c28d2e",
     "ClearingHouse": "0x7941e0660332ebba9a4cd7d98de4e3d17f78329c1b945f054a011910194343f2",

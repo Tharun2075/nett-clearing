@@ -1,0 +1,9 @@
+step,result,account,txHash,status,gasUsed,block,link
+before,northwind 0.00 / printhouse 0.40 / cargoco 0.40 tUSD8; agent gas 0.24514411 tQDAY,,,,,,
+session key on northwind,revoked; cap 0.50 tUSD8; valid until 2026-12-17T04:42:26.000Z,0xEb0E221A72e1b0839A37Fb681Fe91D0a001C433f,,,,,
+session key on printhouse,live; cap 0.50 tUSD8; valid until 2026-12-17T04:42:38.000Z,0x6107259F028443c32dCFe68b8320Dd731bb7f87d,,,,,
+session key on cargoco,live; cap 0.50 tUSD8; valid until 2026-12-17T04:42:45.000Z,0x3f65aBABBc0b530d42AE10834B46646c5d290CD5,,,,,
+over cap (0.90 > 0.50) on printhouse,"mined and REVERTED on chain: FailedOpWithRevert(0, ""AA23 reverted"", CapExceeded())",0x6107259F028443c32dCFe68b8320Dd731bb7f87d,0x031c0213d3c9f00815cae915e6319379a53f2b4bd2cd2f0688dd72de35a0cd55,reverted,59076,5341807,https://explorer-test.qday.info/tx/0x031c0213d3c9f00815cae915e6319379a53f2b4bd2cd2f0688dd72de35a0cd55
+transfer to 0x…dEaD from printhouse,"mined and REVERTED on chain: FailedOpWithRevert(0, ""AA23 reverted"", WrongTarget())",0x6107259F028443c32dCFe68b8320Dd731bb7f87d,0xab5b828c644f6af2d9a3386a9e29b9ab9797d7bc51039ef87aa791c132bb4636,reverted,57828,5341811,https://explorer-test.qday.info/tx/0xab5b828c644f6af2d9a3386a9e29b9ab9797d7bc51039ef87aa791c132bb4636
+settle after revoke on northwind,"mined and REVERTED on chain: FailedOpWithRevert(0, ""AA23 reverted"", SessionRevoked())",0xEb0E221A72e1b0839A37Fb681Fe91D0a001C433f,0x69d8737ab6cc15d3a38e588c11ea747f3f68cd5208a07707f135c02c36e76c55,reverted,57480,5341818,https://explorer-test.qday.info/tx/0x69d8737ab6cc15d3a38e588c11ea747f3f68cd5208a07707f135c02c36e76c55
+after,northwind 0.00 / printhouse 0.40 / cargoco 0.40 tUSD8: UNCHANGED; agent paid 0.000174384 tQDAY gas,,,,,,

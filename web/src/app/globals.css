@@ -98,3 +98,32 @@ tbody th{font-weight:500}
 .errors{display:grid;gap:10px}
 .errors>div{border-top:1px solid var(--line);padding-top:8px}
 .errors dd{margin:2px 0 0;color:var(--muted)}
+/* review before sign, tx status, wrong network, tour */
+dialog.review{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog.review::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
+.review-body{padding:20px;display:grid;gap:12px}
+.review-body h2{margin:0;font-size:1.2rem}
+.review-body .kv dd,.review-body .kv dt{overflow-wrap:anywhere}
+.effect{margin:0;padding:10px 12px;border-left:3px solid var(--accent);background:var(--tint);border-radius:6px}
+.pill.preview{color:var(--accent);border-color:var(--accent);justify-self:start;margin:0 0 6px}
+.note.wait{border-color:var(--accent)}
+.txstatus{margin-top:12px}
+.txstatus p{margin:4px 0;overflow-wrap:anywhere}
+.txhead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.txhead .k{color:var(--muted);font-size:.85rem}
+.txlink{display:inline-flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.banner.warnnet{background:var(--surface);border:2px solid var(--warn);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:16px}
+.banner.warnnet p{margin:0;flex:1 1 260px}
+.tour-open{margin-top:12px}
+.tour{position:fixed;z-index:40;left:12px;right:12px;bottom:12px;max-width:520px;margin-left:auto;background:var(--surface);color:var(--ink);border:2px solid var(--accent);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px color-mix(in srgb,var(--ink) 25%,transparent);max-height:min(60dvh,460px);overflow:auto}
+.tour-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.tour-head .eyebrow{margin:0;flex:1 1 auto;min-width:0}
+.tour-x{flex:0 0 auto}
+.tour h2{margin:6px 0;font-size:1.1rem}
+.tour h2:focus{outline:none}
+.tour-text p{margin:6px 0}
+.tour-list{margin:6px 0;padding-left:18px}
+.tour-list li{margin:2px 0}
+.tour .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.tour-x{padding:4px 10px}
+.tour-on{outline:3px solid var(--highlight);outline-offset:4px;scroll-margin-top:16px}

@@ -301,10 +301,44 @@ export const ERRORS: Record<string, string> = {
   SessionRevoked: "The agent's permission was revoked by its owner. Its old orders no longer work.",
   SessionExpired: "The agent's permission has expired.",
 };
-export function explainError(e: unknown): string {
-  const msg = e instanceof Error ? `${e.name} ${e.message} ${(e as { shortMessage?: string }).shortMessage ?? ""}` : String(e);
+/** Who is involved when an error happens, so the message can name the account to fix. */
+export interface ErrorContext {
+  /** The connected wallet that signs and pays gas. */
+  wallet?: string;
+  /** The business smart account (NettAccount) that holds tUSD8. */
+  account?: string;
+  accountName?: string;
+  /** Button label to press again, e.g. "Revoke" or "Renew". */
+  retry?: string;
+}
+
+const errText = (e: unknown): string => {
+  if (!(e instanceof Error)) return String(e);
+  const x = e as Error & { shortMessage?: string; details?: string; cause?: unknown };
+  const parts = [x.name, x.message, x.shortMessage ?? "", x.details ?? ""];
+  if (x.cause && x.cause !== e) parts.push(errText(x.cause));
+  return parts.join(" ");
+};
+
+/** Plain words plus one next step. Never returns raw RPC text. */
+export function explainError(e: unknown, ctx: ErrorContext = {}): string {
+  const msg = errText(e);
+  const again = ctx.retry ? `Press ${ctx.retry} again when ready.` : "Try again when ready.";
   for (const [k, v] of Object.entries(ERRORS)) if (msg.includes(k)) return v;
-  if (/user rejected|denied|cancel/i.test(msg)) return "You cancelled the request in your wallet. Nothing was sent.";
-  if (/insufficient funds/i.test(msg)) return "Not enough tQDAY in this wallet to pay gas.";
-  return "Something went wrong. Nothing was changed; try again.";
+  if (/user rejected|user denied|rejected the request|denied transaction|request rejected|action_rejected|\b4001\b/i.test(msg))
+    return `You cancelled in your wallet. Nothing was sent. ${again}`;
+  if (/chain mismatch|does not match the target chain|wrong network|unrecognized chain|switch.*chain|\b4902\b/i.test(msg))
+    return `Your wallet is on another network. Switch it to Aevum Testnet (${CHAIN_ID}), then ${again.charAt(0).toLowerCase()}${again.slice(1)}`;
+  if (/ERC20InsufficientBalance|transfer amount exceeds balance|insufficient balance|InsufficientBalance/i.test(msg)) {
+    const who = ctx.account ? `the ${ctx.accountName ?? "business"} account (${short(ctx.account)})` : "the paying business account";
+    return `Not enough tUSD8 in ${who}. Send it tUSD8 from a funded wallet (or run the agent's retry-demo top-up), then ${again.charAt(0).toLowerCase()}${again.slice(1)}`;
+  }
+  if (/insufficient funds|exceeds the balance of the account|gas required exceeds|intrinsic gas/i.test(msg)) {
+    const who = ctx.wallet ? `your wallet (${short(ctx.wallet)})` : "the wallet that signs";
+    return `Not enough test QDAY in ${who} to pay gas. Get a little tQDAY from the Aevum testnet faucet, then ${again.charAt(0).toLowerCase()}${again.slice(1)}`;
+  }
+  if (/timed? ?out|timeout|fetch failed|network error|HTTP request failed/i.test(msg))
+    return `The Aevum testnet did not answer in time. Nothing is known to have changed. Check your connection, then ${again.charAt(0).toLowerCase()}${again.slice(1)}`;
+  if (/connector not connected|not connected/i.test(msg)) return "Your wallet is not connected. Connect it, then try again.";
+  return `Something went wrong and the wallet did not finish. Nothing was changed. ${again}`;
 }
