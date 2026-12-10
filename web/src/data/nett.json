@@ -1,10 +1,10 @@
 {
   "source": {
     "runs": {
-      "invoices": "2026-12-10T03-58-46-800Z-seed",
       "run": "2026-12-10T03-59-29-113Z-run",
+      "invoices": "2026-12-10T03-58-46-800Z-seed",
       "attack": "2026-12-10T04-03-32-194Z-attack",
-      "revoke": "2026-12-10T04-04-53-210Z-revoke",
+      "revoke": "2026-12-10T04-43-14-539Z-revoke",
       "retry": "2026-12-10T04-06-01-670Z-retry-demo"
     },
     "note": "Live Aevum testnet receipts, copied at build time by web/scripts/prebuild-data.mjs"
@@ -122,9 +122,9 @@
       },
       {
         "name": "SessionRevoked",
-        "attempt": "settle again with a fresh order after the owner revoked the key",
+        "attempt": "replay a settle order it signed before the owner revoked the key",
         "result": "The agent key was revoked by the owner. It can no longer act",
-        "txHash": "0x7911cae77bfc801e47f2454056355e9fb5435c4f88dad54bc61e1db8438e1576"
+        "txHash": "0xa275958adebb9f11e18a30913a3ed2d693b89efff7f6a9649b23253d3862199c"
       }
     ],
     "balancesBefore": {

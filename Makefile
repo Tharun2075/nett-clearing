@@ -1,4 +1,4 @@
-# Aevum Starter Kit. Run `make help` for the list.
+# Nett: autonomous B2B invoice clearing on Aevum. Run `make help` for the list.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
@@ -91,7 +91,7 @@ run: ## Find the open cycle, check it, settle it with a session-signed UserOp
 attack: ## Show the session key cannot move tokens or exceed its cap (no funds move)
 	$(NETT_AGENT) attack
 
-revoke: ## Owner revokes the session key; a pre-signed agent op then fails with SessionRevoked
+revoke: ## Owner revokes the session key; the agent op signed before it is replayed and fails with SessionRevoked
 	$(NETT_AGENT) revoke
 
 retry-demo: ## Short balance -> nothing sent -> top-up -> settled -> replay refused

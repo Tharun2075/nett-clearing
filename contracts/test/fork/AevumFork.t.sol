@@ -44,7 +44,8 @@ contract AevumForkTest is Test {
     bytes32 internal constant C = keccak256("Chennai Cartons");
 
     function setUp() public {
-        assertEq(block.chainid, 44005, "run with --fork-url aevum");
+        // Fork-only suite: plain `forge test` (chain 31337) skips it; `make test-fork` runs it on Aevum.
+        if (block.chainid != 44005) vm.skip(true);
         if (EP.code.length == 0) vm.etch(EP, vm.parseBytes(vm.readFile("test/fixtures/EntryPointV07.hex")));
         if (SENDER_CREATOR.code.length == 0) {
             vm.etch(SENDER_CREATOR, vm.parseBytes(vm.readFile("test/fixtures/SenderCreatorV07.hex")));

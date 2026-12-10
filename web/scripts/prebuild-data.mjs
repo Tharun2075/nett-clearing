@@ -1,7 +1,7 @@
 // Prebuild: turn the live testnet receipts (../runs) and deployment (../deployments) into
 // src/data/nett.json, the one file the page reads. Public addresses and hashes only, no keys.
 // Missing inputs -> no file written, and the page falls back to the labelled demo fixture.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -9,18 +9,27 @@ const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.resolve(web, "..");
 const out = path.join(web, "src", "data", "nett.json");
 
-// The receipts that tell the demo story (see runs/README.md).
-const RUNS = {
-  invoices: "2026-12-10T03-58-46-800Z-seed",
-  run: "2026-12-10T03-59-29-113Z-run",
-  attack: "2026-12-10T04-03-32-194Z-attack",
-  revoke: "2026-12-10T04-04-53-210Z-revoke",
-  retry: "2026-12-10T04-06-01-670Z-retry-demo",
-};
+const readJson = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : undefined);
+const runsDir = path.join(root, "runs");
+// Folder names start with the UTC time, so a plain sort is oldest -> newest.
+const folders = existsSync(runsDir) ? readdirSync(runsDir).filter((f) => existsSync(path.join(runsDir, f, "receipt.json"))).sort() : [];
+const load = (f) => (f ? readJson(path.join(runsDir, f, "receipt.json")) : undefined);
+const stepsOf = (f) => load(f)?.steps ?? [];
+// Newest folder of a kind whose receipt shows the story step finished (a crashed run is skipped).
+const newest = (kind, ok, before = "~") =>
+  folders.filter((f) => f.endsWith(`-${kind}`) && f < before && ok(stepsOf(f))).at(-1);
+
+// The receipts that tell the demo story (see runs/README.md): the newest good run of each kind,
+// and the invoices are the seed just before that settle run.
+const RUNS = {};
+RUNS.run = newest("run", (st) => st.some((s) => s.step === "settle" && s.txHash));
+RUNS.invoices = RUNS.run && newest("seed", (st) => st.filter((s) => s.step === "invoice").length > 0, RUNS.run);
+RUNS.attack = newest("attack", (st) => st.some((s) => s.step.startsWith("attack")));
+RUNS.revoke = newest("revoke", (st) => st.some((s) => s.step === "revoke" && s.txHash) && st.some((s) => s.step === "replay"));
+RUNS.retry = newest("retry-demo", (st) => st.some((s) => s.txHash));
 const NAMES = { northwind: "Northwind", printhouse: "Printhouse", cargoco: "CargoCo" };
 
-const readJson = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : undefined);
-const receipt = (k) => readJson(path.join(root, "runs", RUNS[k], "receipt.json"));
+const receipt = (k) => load(RUNS[k]);
 const folderTime = (k) => RUNS[k].slice(0, 24).replace(/T(\d\d)-(\d\d)-(\d\d)-(\d{3})Z/, "T$1:$2:$3.$4Z");
 
 const dep = readJson(path.join(root, "deployments", "aevum.json"));
@@ -66,8 +75,12 @@ for (const s of attack?.steps ?? []) {
 }
 const rev = revoke?.steps.find((s) => s.step === "revoke");
 const replay = revoke?.steps.find((s) => s.step === "replay");
+const presigned = revoke?.steps.some((s) => s.step === "pre-sign");
 if (rev && replay) {
-  attacks.push({ name: reason(replay.result), attempt: "settle again with a fresh order after the owner revoked the key", result: plain(replay.result), txHash: rev.txHash });
+  const attempt = presigned
+    ? "replay a settle order it signed before the owner revoked the key"
+    : "settle again with a fresh order after the owner revoked the key";
+  attacks.push({ name: reason(replay.result), attempt, result: plain(replay.result), txHash: rev.txHash });
 }
 
 const link = (h) => (h ? `${dep.explorer ?? "https://explorer-test.qday.info"}/tx/${h}` : undefined);

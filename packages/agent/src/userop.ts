@@ -188,7 +188,7 @@ export function isTransient(e: unknown): boolean {
   return /timed? ?out|WaitForUserOperationReceiptTimeout|fetch failed|ECONNRESET|socket|503|502|replacement underpriced/i.test(m);
 }
 
-/** EntryPoint nonce (key 0), handy for logs. */
-export async function entryPointNonce(client: PublicClient<Transport, Chain>, sender: Address): Promise<bigint> {
-  return client.readContract({ address: ENTRY_POINT_07, abi: entryPoint07Abi, functionName: "getNonce", args: [sender, 0n] });
+/** EntryPoint nonce for a nonce key (key 0 by default); the value already carries the key in its top 192 bits. */
+export async function entryPointNonce(client: PublicClient<Transport, Chain>, sender: Address, key = 0n): Promise<bigint> {
+  return client.readContract({ address: ENTRY_POINT_07, abi: entryPoint07Abi, functionName: "getNonce", args: [sender, key] });
 }

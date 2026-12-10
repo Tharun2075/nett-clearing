@@ -30,9 +30,9 @@ Details and the test that proves each row: [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Live demo
 
-- Settlement transaction: <!-- DEMO-TX -->
-- Live app: <!-- LIVE-URL -->
-- Watch video: <!-- WATCH-URL -->
+- Settlement transaction: <!-- DEMO-TX --> [0x21909c7b...cbd3b3](https://explorer-test.qday.info/tx/0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3) (one session-key UserOp settles 2.40 of invoices with 0.40 moved)
+- Live app: <!-- LIVE-URL --> Live page: coming
+- Watch video: <!-- WATCH-URL --> Walkthrough: coming
 
 All contracts below are live on Aevum testnet. The web app falls back to a labelled DEMO fixture when no run receipt exists.
 
@@ -106,7 +106,7 @@ Deployer: `0x331abd56558a0e45FFEB0c89d7f27c008639363f`. The ABIs are in `deploym
 Prerequisites: Node 22 or newer, pnpm 10.8.1, Foundry. Foundry installs to `~/.foundry/bin`, which is often missing from `PATH` in non-login shells. If `forge: command not found`, run `export PATH="$HOME/.foundry/bin:$PATH"`.
 
 ```bash
-git clone --recurse-submodules <this repo> && cd nett   # forge-std and OpenZeppelin are submodules
+git clone --recurse-submodules https://github.com/Tharun2075/nett-clearing && cd nett   # forge-std and OpenZeppelin are submodules
 make install        # submodules (forge-std, OpenZeppelin) + pnpm install
 make test           # 65 unit tests, no network
 make test-fork      # 2 tests against live Aevum state and the real tUSD8
@@ -125,18 +125,36 @@ export AGENT_PK=... NORTHWIND_PK=... PRINTHOUSE_PK=... CARGOCO_PK=...
 pnpm --filter @nett/agent nett-agent seed         # register businesses, policies, session key, 3 invoices
 pnpm --filter @nett/agent nett-agent run          # detect -> plan -> quote -> simulate -> settle
 pnpm --filter @nett/agent nett-agent attack       # show the refusals
-pnpm --filter @nett/agent nett-agent revoke       # owner revokes, replayed op fails
+pnpm --filter @nett/agent nett-agent revoke       # agent signs an op, owner revokes, the same op is replayed and fails
 pnpm --filter @nett/agent nett-agent retry-demo   # short balance, top up, retry, AlreadySettled
 pnpm --filter @nett/agent nett-agent status
 ```
 
-Every command writes `runs/<utc>-<cmd>/receipt.json` and `audit.csv`. The web app reads the newest one.
+Every command writes `runs/<utc>-<cmd>/receipt.json` and `audit.csv`. Before each web build, `web/scripts/prebuild-data.mjs` picks, by folder-name sort, the newest run of each kind (`run`, `attack`, `revoke`, `retry-demo`) whose receipt finished its story step, plus the newest `seed` before that `run`, and bakes them into `web/src/data/nett.json`. With no receipts it writes nothing and the page shows the labelled DEMO fixture.
+
+Before `run`, read these:
+
+- Fund the Northwind account (its NettAccount address, printed by `seed` and `status`) with at least 0.40 tUSD8, and keep tQDAY in every account for gas. There is no paymaster on Aevum; `seed` tops each account up with 0.02 tQDAY from `FUNDER_PK` (or `AGENT_PK`).
+- `seed` registers invoices that are already due. The agent only picks up due invoices; ones not due yet wait for a later run (the ClearingHouse would revert `NotDue` for the whole batch).
+- `seed` also grants the session key again, so run it after `revoke` before the next `run`.
+- An expired session key is refused by the EntryPoint as `AA22 expired or not due`, not `SessionExpired` (bundlers ban `TIMESTAMP` in validation).
+- Session ops are not gas-estimated: estimation uses a stub signature that the account rejects before its session rules run, so the agent signs them with fixed gas limits. See [docs/INTEGRATION.md](docs/INTEGRATION.md).
 
 ```bash
 make dev            # web app (pnpm dev)
 ```
 
-Note: there is no `make demo` target; the demo is the `nett-agent` command sequence above.
+The same steps as Make targets (they call `nett-agent` and need the same env):
+
+```bash
+make demo           # seed, then run
+make seed           # register businesses, grant the session key, 3 due invoices
+make run            # find the open cycle, check it, settle it with a session-signed UserOp
+make attack         # wrong target and over-cap ops are refused, no funds move
+make revoke         # owner revokes; the op the agent signed before is replayed and fails SessionRevoked
+make retry-demo     # short balance -> nothing sent -> top-up -> settled -> replay refused
+make status         # accounts, balances, policies, open invoices
+```
 
 ### Environment variables
 
@@ -159,13 +177,13 @@ The web app reads no environment variables; it reads `deployments/aevum.json` an
 
 | ID | What it proves | State |
 |---|---|---|
-| T1 | Contract unit tests, incl. real EntryPoint v0.7 bytecode | **Pass**: 65/65 (Registry 10, InvoiceBook 11, ClearingHouse 26, NettAccount 18) |
+| T1 | Contract unit tests, incl. real EntryPoint v0.7 bytecode | **Pass**: 65/65, fork suite skipped off-fork (Registry 10, InvoiceBook 11, ClearingHouse 26, NettAccount 18) |
 | T2 | Fork test on live state with real tUSD8: three invoices settle, N pays 0.4, P and C get +0.2, ClearingHouse holds 0 | **Pass**: 2/2 |
-| T3 | `seed` then `run` settles the demo cycle on testnet | Pending: needs a live run |
-| T4 | `attack`: wrong target and over-cap ops are refused | Pending: needs a live run |
-| T5 | `revoke`: replayed session op fails with `SessionRevoked` | Pending: needs a live run |
-| T6 | `retry-demo`: short balance sends nothing, then success, then `AlreadySettled` | Pending: needs a live run |
-| T7 | Web app builds and renders | `pnpm --filter web build` passes; `brand-check` not yet run |
+| T3 | `seed` then `run` settles the demo cycle on testnet | **Pass**: settle tx [0x21909c7b...cbd3b3](https://explorer-test.qday.info/tx/0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3) (`runs/2026-12-10T03-59-29-113Z-run`) |
+| T4 | `attack`: wrong target and over-cap ops are refused | **Pass**: refused in bundler simulation, no tx (`runs/2026-12-10T04-03-32-194Z-attack`) |
+| T5 | `revoke`: replayed session op fails with `SessionRevoked` | **Pass**: revoke tx [0xa275958a...62199c](https://explorer-test.qday.info/tx/0xa275958adebb9f11e18a30913a3ed2d693b89efff7f6a9649b23253d3862199c), then the op signed before it is refused (`runs/2026-12-10T04-43-14-539Z-revoke`) |
+| T6 | `retry-demo`: short balance sends nothing, then success, then `AlreadySettled` | **Pass**: retry tx [0x207fcfac...54173c](https://explorer-test.qday.info/tx/0x207fcfac4fbd080c1001bd053fddd9251733270e1108ce192796db83ea54173c) (`runs/2026-12-10T04-06-01-670Z-retry-demo`) |
+| T7 | Web app builds and renders | **Pass**: web build and `brand-check` pass |
 
 Agent unit tests: 10/10 pass (`pnpm --filter @nett/agent test`), including conservation over 500 random graphs and the memo-injection test. Settle of 3 invoices costs 232,336 gas (direct call).
 
@@ -194,4 +212,4 @@ $49 per business per month plus 5 basis points on netted volume, capped. Mainnet
 
 ## Licence and credits
 
-MIT, see `LICENSE` and `NOTICE.md`. Built on the [qday-io/aevum-starter-kit](https://github.com/qday-io/aevum-starter-kit) (MIT), [OpenZeppelin Contracts](https://github.com/OpenZeppelin/openzeppelin-contracts) v5.2.0 (MIT) and [viem](https://github.com/wevm/viem) (MIT).
+MIT, see `LICENSE` and `NOTICE.md`. Built on the [qday-io/aevum-starter-kit](https://github.com/qday-io/aevum-starter-kit) (MIT); `examples/` is that kit's upstream Checkout sample, kept as it came and not part of Nett; [OpenZeppelin Contracts](https://github.com/OpenZeppelin/openzeppelin-contracts) v5.2.0 (MIT) and [viem](https://github.com/wevm/viem) (MIT).

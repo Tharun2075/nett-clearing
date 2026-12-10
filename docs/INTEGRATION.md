@@ -76,6 +76,11 @@ return { maxPriorityFeePerGas, maxFeePerGas: GAS_PRICE + maxPriorityFeePerGas };
 - Constraint: bundlers ban `TIMESTAMP` in validation (ERC-7562), so the account cannot revert on expiry there.
 - Workaround: expiry goes out as `validUntil` in the packed validation data, and the EntryPoint refuses the op with `AA22 expired or not due`. `SessionExpired` is raised only by `setSessionKey` (past expiry) and by the `checkSessionCall` view.
 
+- Constraint: the rundler bundler bans `SELFBALANCE` in `initCode` (ERC-7562 opcode rules). `NettAccountFactory.createAccount` deploys with OpenZeppelin `Clones.cloneDeterministic`, which reads `SELFBALANCE`, so a first UserOp that carries `initCode` is refused in simulation.
+- Workaround: `seed` creates each account with a plain legacy tx to `createAccount` before its first UserOp (`packages/agent/src/cli.ts`, account creation), so no op ever carries `initCode`. A factory that avoids `SELFBALANCE` would need a new deployment.
+- Constraint (stub-signature trap): a session op cannot be gas-estimated. Estimation runs with the stub signature, which the account answers with `SIG_VALIDATION_FAILED` before its session rules run, so the estimate says nothing about `WrongTarget`, `CapExceeded` or `SessionRevoked`.
+- Workaround: session ops are signed with fixed gas limits and no estimate (`signedSessionOp` in `cli.ts`); the bundler's own simulation of the really signed op then hits the session rules.
+
 ```solidity
 // contracts/src/NettAccount.sol, _validate (end)
 return ERC4337Utils.packValidationData(true, 0, s.validUntil);
@@ -83,17 +88,17 @@ return ERC4337Utils.packValidationData(true, 0, s.validUntil);
 
 ## 7. Session-signature format
 
-Both paths sign the EIP-191 personal-sign of the EntryPoint `userOpHash`. Nonce key is 0. `callData` is `execute(address,uint256,bytes)` (selector `0xb61d27f6`). The contract recovers the signer, and if it is not the owner, looks that signer up in the session table.
+Both paths sign the EIP-191 personal-sign of the EntryPoint `userOpHash` and send the plain 65-byte ECDSA signature; the contract recovers the signer and checks it against the owner and the session key. Nonce key is 0, except the `revoke` demo's pre-signed op, which uses its own key (`0x5e55`, EntryPoint 2D nonces) so the owner's revoke op does not use up its nonce. `callData` is `execute(address,uint256,bytes)` (selector `0xb61d27f6`).
 
 ```ts
 // packages/agent/src/userop.ts
-const wrap = (sig: Hex): Hex => (mode === "session" ? concat([signer.address, sig]) : sig);
+const wrap = (sig: Hex): Hex => sig; // 65 bytes, the format NettAccount._validate recovers
 // signature: await signer.signMessage({ message: { raw: hash } })
 ```
 
 Validation order in `NettAccount._validate`: recover; owner returns success; unknown key returns `SIG_VALIDATION_FAILED`; revoked reverts `SessionRevoked`; `_checkSessionCall` (execute selector, target, value 0, settle selector, `maxDebit`); return the packed `validUntil`.
 
-**Open mismatch (found while writing these docs).** `USEROP-FORMAT.md` and `userop.ts` define the session signature as 85 bytes: key address (20) plus ECDSA (65). `NettAccount._validate` passes `userOp.signature` straight to `tryRecover`, and every contract test signs with 65 bytes (`NettBase.sol`, `abi.encodePacked(r, s, v)`). An 85-byte signature fails `tryRecover` and returns `SIG_VALIDATION_FAILED`. One side must change before the live run. See REPORT-docs.md.
+Resolved: an earlier draft sent 85 bytes (key address + ECDSA); the agent now sends the 65 bytes the contract recovers, and the live runs in `runs/` validate with it.
 
 ## 8. Blockscout
 

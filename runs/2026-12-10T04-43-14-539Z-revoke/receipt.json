@@ -1,0 +1,26 @@
+{
+  "command": "revoke",
+  "chainId": 44005,
+  "at": "2026-12-10T04:43:20.517Z",
+  "steps": [
+    {
+      "step": "pre-sign",
+      "result": "agent signed a session op; account validation accepts it while the key is live"
+    },
+    {
+      "step": "revoke",
+      "result": "session key 0xb1b4f39debfd90E637F899d7108c6BAa3ac9273d revoked by the owner",
+      "userOpHash": "0x94c3353fc2a144d654fcf6480036fb34a76da596ede7ee95d4fc7c2f1d7133e2",
+      "txHash": "0xa275958adebb9f11e18a30913a3ed2d693b89efff7f6a9649b23253d3862199c",
+      "link": "https://explorer-test.qday.info/tx/0xa275958adebb9f11e18a30913a3ed2d693b89efff7f6a9649b23253d3862199c"
+    },
+    {
+      "step": "replay",
+      "result": "rejected (SessionRevoked): The agent key was revoked by the owner. It can no longer act."
+    },
+    {
+      "step": "note",
+      "result": "run `nett-agent seed` again to re-grant the session key"
+    }
+  ]
+}

@@ -1,8 +1,8 @@
 {
-  "name": "aevum-starter-kit",
+  "name": "nett",
   "version": "0.1.0",
   "private": true,
-  "description": "Starter kit for building on QDay Aevum testnet: Foundry contracts, a Next.js app and TypeScript examples.",
+  "description": "Nett: an autonomous clearing agent that settles a circle of B2B invoices with one policy-bounded net payment on QDay Aevum testnet.",
   "license": "MIT",
   "packageManager": "pnpm@10.8.1",
   "engines": {

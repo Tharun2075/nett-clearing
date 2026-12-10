@@ -1,0 +1,5 @@
+step,result,invoiceIds,nets,policy,userOpHash,txHash,link
+pre-sign,agent signed a session op; account validation accepts it while the key is live,,,,,,
+revoke,session key 0xb1b4f39debfd90E637F899d7108c6BAa3ac9273d revoked by the owner,,,,0x94c3353fc2a144d654fcf6480036fb34a76da596ede7ee95d4fc7c2f1d7133e2,0xa275958adebb9f11e18a30913a3ed2d693b89efff7f6a9649b23253d3862199c,https://explorer-test.qday.info/tx/0xa275958adebb9f11e18a30913a3ed2d693b89efff7f6a9649b23253d3862199c
+replay,rejected (SessionRevoked): The agent key was revoked by the owner. It can no longer act.,,,,,,
+note,run `nett-agent seed` again to re-grant the session key,,,,,,

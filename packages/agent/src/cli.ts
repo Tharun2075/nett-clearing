@@ -53,7 +53,7 @@ import {
   type Deployments,
 } from "./config";
 import { fmt6, planSettlements, type NetPlan } from "./netting";
-import { bundlerClient, bundlerFees, sendCall, toNettAccount } from "./userop";
+import { bundlerClient, bundlerFees, entryPointNonce, sendCall, toNettAccount } from "./userop";
 
 const LABELS = ["northwind", "printhouse", "cargoco"] as const;
 type Label = (typeof LABELS)[number];
@@ -211,12 +211,13 @@ async function ownerOp(c: Ctx, l: Label, calls: { to: Address; data: Hex }[]) {
  * which the account answers with "signature failed" before its session rules run; a really signed
  * op makes the bundler's validation hit WrongTarget / CapExceeded / SessionRevoked.
  */
-async function signedSessionOp(c: Ctx, b: Biz, call: { to: Address; data: Hex }) {
+async function signedSessionOp(c: Ctx, b: Biz, call: { to: Address; data: Hex }, nonce?: bigint) {
   const account = await sessionAccount(c, b);
   const bundler = bundlerClient(c.client, account);
   const op = await bundler.prepareUserOperation({
     account,
     calls: [{ ...call, value: 0n }],
+    ...(nonce === undefined ? {} : { nonce }),
     callGasLimit: 400_000n,
     verificationGasLimit: 300_000n,
     preVerificationGas: 80_000n,
@@ -231,7 +232,8 @@ async function signedSessionOp(c: Ctx, b: Biz, call: { to: Address; data: Hex })
       throw (await validationRevert(c, signed as unknown as UserOperation)) ?? e;
     }
   };
-  return { send };
+  // check: run validation as the EntryPoint without sending; undefined means the op would pass.
+  return { send, check: () => validationRevert(c, signed as unknown as UserOperation) };
 }
 
 const validateUserOpAbi = parseAbi([
@@ -427,10 +429,24 @@ async function cmdAttack(log: RunLog) {
 }
 
 // ---------- revoke (T5) ----------
+/** Nonce key for the pre-signed op, so the owner's revoke (key 0) does not use up its nonce. */
+const REPLAY_NONCE_KEY = 0x5e55n;
+
 async function cmdRevoke(log: RunLog) {
   const c = await context();
   const nw = c.biz.northwind;
   const data = encodeSettle([keccak256(stringToHex("replay"))], usd("0.40"), BigInt(Math.floor(Date.now() / 1000) + 600));
+  // 1. The agent signs a session op BEFORE the revoke and keeps it (in fallback mode the agent's grant lives in ClearingHouse).
+  const presigned =
+    c.mode === "nett"
+      ? await signedSessionOp(c, nw, { to: c.d.contracts.ClearingHouse, data }, await entryPointNonce(c.client, nw.account, REPLAY_NONCE_KEY))
+      : undefined;
+  if (presigned) {
+    const before = await presigned.check();
+    const pe = before === undefined ? undefined : plainError(before);
+    log.add({ step: "pre-sign", result: pe ? `signed op already refused before revoke${pe.name ? ` (${pe.name})` : ""}: ${pe.text}` : "agent signed a session op; account validation accepts it while the key is live" });
+  }
+  // 2. The owner revokes the session key.
   const target = c.mode === "nett" ? nw.account : c.d.contracts.ClearingHouse;
   const revokeData =
     c.mode === "nett"
@@ -438,11 +454,15 @@ async function cmdRevoke(log: RunLog) {
       : encodeFunctionData({ abi: clearingHouseAbi, functionName: "disablePolicy", args: [nw.id] });
   const { userOpHash, txHash } = await ownerOp(c, "northwind", [{ to: target, data: revokeData }]);
   log.add({ step: "revoke", result: `session key ${c.agent.address} revoked by the owner`, userOpHash, txHash });
+  // 3. Replay the same signed op: the only thing that changed is the revoked key.
   try {
-    // A fresh, really signed session op with the current nonce: the only thing wrong with it is the revoked key.
-    const signed = await signedSessionOp(c, nw, { to: c.d.contracts.ClearingHouse, data });
-    const userOpHash = await signed.send();
-    log.add({ step: "replay", result: "NOT rejected (check the contracts)", userOpHash });
+    if (presigned) {
+      const userOpHash = await presigned.send();
+      log.add({ step: "replay", result: "NOT rejected (check the contracts)", userOpHash });
+    } else {
+      await c.client.call({ account: c.agent, to: c.d.contracts.ClearingHouse, data });
+      log.add({ step: "replay", result: "NOT rejected (check the contracts)" });
+    }
   } catch (e) {
     const pe = plainError(e);
     log.add({ step: "replay", result: `rejected${pe.name ? ` (${pe.name})` : ""}: ${pe.text}` });
