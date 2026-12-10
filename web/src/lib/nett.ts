@@ -192,7 +192,22 @@ export const nettAbi = parseAbi([
   "function setSessionKey(address key, address target, bytes4 selector, uint128 maxDebit, uint48 validUntil)",
   "function setPolicy(bytes32 business, uint128 perCap, uint128 dailyCap, uint64 validUntil)",
   "function disablePolicy(bytes32 business)",
+  "function sessionOf(address key) view returns ((address target, bytes4 selector, uint128 maxDebit, uint48 validUntil, bool revoked))",
 ]);
+const houseAbi = parseAbi([
+  "function policyOf(bytes32 business) view returns ((bool enabled, uint128 perSettlementCap, uint128 dailyCap, uint64 validUntil, uint128 spentToday, uint64 dayStart))",
+]);
+
+/** The agent's permission as the chain holds it right now (NettAccount.sessionOf + ClearingHouse.policyOf). */
+export interface LivePolicy {
+  revoked: boolean;
+  /** Session key expiry, unix seconds (0 = key was never set). */
+  validUntil: number;
+  maxDebit: number;
+  /** Only when the ClearingHouse policy read worked. */
+  dailyCap?: number;
+  spentToday?: number;
+}
 
 export interface Live {
   at: number;
@@ -200,14 +215,39 @@ export interface Live {
   balances: Record<string, number>;
   txIncluded?: boolean;
   txBlock?: bigint;
+  /** undefined when the session read failed: the page then falls back to the recorded policy. */
+  policy?: LivePolicy;
+  /** Chain time of the latest block, unix seconds. */
+  chainTime?: number;
   error?: string;
+}
+
+async function readPolicy(d: NettData, chainTime: number): Promise<LivePolicy | undefined> {
+  const biz = d.businesses.find((b) => b.key === d.policy.business);
+  const key = d.policy.sessionKey as Address | undefined;
+  if (!biz || !key) return undefined;
+  const sess = await publicClient.readContract({ address: biz.account as Address, abi: nettAbi, functionName: "sessionOf", args: [key] });
+  const out: LivePolicy = { revoked: sess.revoked, validUntil: Number(sess.validUntil), maxDebit: Number(formatUnits(sess.maxDebit, DECIMALS)) };
+  const house = (d.contracts.clearingHouse ?? d.contracts.ClearingHouse) as Address | undefined;
+  if (house && biz.id) {
+    const p = await publicClient.readContract({ address: house, abi: houseAbi, functionName: "policyOf", args: [biz.id as Hex] }).catch(() => null);
+    if (p) {
+      out.dailyCap = Number(formatUnits(p.dailyCap, DECIMALS));
+      // The contract resets the counter when the UTC day changes.
+      const today = chainTime - (chainTime % 86400);
+      out.spentToday = Number(p.dayStart) === today ? Number(formatUnits(p.spentToday, DECIMALS)) : 0;
+    }
+  }
+  return out;
 }
 
 /** One poll: latest block, tUSD8 balances of every business account, and whether the settle tx is mined. */
 export async function liveRead(d: NettData): Promise<Live> {
   const live: Live = { at: Date.now(), balances: {} };
   try {
-    live.block = await publicClient.getBlockNumber();
+    const blk = await publicClient.getBlock();
+    live.block = blk.number;
+    live.chainTime = Number(blk.timestamp);
     const token = (d.contracts.token ?? d.contracts.tUSD8) as Address | undefined;
     if (token) {
       await Promise.all(
@@ -217,6 +257,7 @@ export async function liveRead(d: NettData): Promise<Live> {
         }),
       );
     }
+    live.policy = await readPolicy(d, live.chainTime).catch(() => undefined);
     if (isHash(d.run.txHash)) {
       const r = await publicClient.getTransactionReceipt({ hash: d.run.txHash as Hex }).catch(() => null);
       live.txIncluded = !!r && r.status === "success";

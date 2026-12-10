@@ -46,7 +46,8 @@ export function Dashboard({ initial }: { initial: NettData }) {
   const [live, setLive] = useState<Live | null>(null);
   const [revoked, setRevoked] = useState(!!policy.revoked);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; hash?: string } | null>(null);
-  const countdown = useCountdown(policy.validUntil);
+  const chainPolicy = live?.policy;
+  const countdown = useCountdown(chainPolicy?.validUntil ?? policy.validUntil);
   const nm = (k: string) => data.businesses.find((b) => b.key === k)?.name ?? k;
 
   useEffect(() => {
@@ -81,7 +82,8 @@ export function Dashboard({ initial }: { initial: NettData }) {
                 BigInt(Math.round(policy.perSettlementCap * 1e6)), Math.floor(Date.now() / 1000) + 86400],
             });
       await publicClient.waitForTransactionReceipt({ hash });
-      if (kind === "revoke") setRevoked(true);
+      setRevoked(kind === "revoke");
+      setLive(await liveRead(data));
       setMsg({ ok: true, text: kind === "revoke" ? "Agent permission revoked. Its old orders now fail with SessionRevoked." : "Agent permission renewed for 24 hours.", hash });
     } catch (e) {
       setMsg({ ok: false, text: explainError(e) });
@@ -92,7 +94,9 @@ export function Dashboard({ initial }: { initial: NettData }) {
   const pct = savedPct(run);
   const stay = run.gross - run.netMovement;
   const settled = !!run.steps.settled;
-  const status = revoked ? "revoked" : countdown === "expired" ? "expired" : "active";
+  // Chain state wins; the recorded run is only the fallback when the read failed.
+  const fromChain = !!chainPolicy && !data.demo;
+  const status = !fromChain && !(live || data.demo) ? "checking" : (fromChain ? chainPolicy!.revoked : revoked) ? "revoked" : countdown === "expired" ? "expired" : "active";
   const bal = (k: string, when: "before" | "after") => (when === "before" ? run.balancesBefore[k] : run.balancesAfter[k]);
   const showLive = !!live && !data.demo && !live.error && Object.keys(live.balances).length > 0;
   const receivers = Object.entries(run.nets).filter(([, n]) => n > 0);
@@ -136,11 +140,12 @@ export function Dashboard({ initial }: { initial: NettData }) {
 
       <section className="panel" aria-labelledby="policy">
         <div className="row"><h2 id="policy">What the agent is allowed to do</h2><span className={`pill ${status}`}>{status}</span></div>
+        <p className="fine">{fromChain ? `Read live from the chain${live?.block ? `, block ${live.block.toString()}` : ""}.` : live || data.demo ? "From the demo run: the chain could not be read." : "Reading the chain…"}</p>
         <dl className="kv">
           <div><dt>May call only</dt><dd><code>{policy.target}</code></dd></div>
-          <div><dt>Per settlement</dt><dd>up to {fmt(policy.perSettlementCap)} tUSD8</dd></div>
-          <div><dt>Per day</dt><dd>up to {fmt(policy.dailyCap)} tUSD8</dd></div>
-          <div><dt>Expires in</dt><dd aria-live="off">{countdown ?? "…"}</dd></div>
+          <div><dt>Per settlement</dt><dd>up to {fmt(chainPolicy?.maxDebit || policy.perSettlementCap)} tUSD8</dd></div>
+          <div><dt>Per day</dt><dd>{chainPolicy?.spentToday !== undefined ? `${fmt(chainPolicy.spentToday)} of ${fmt(chainPolicy.dailyCap ?? policy.dailyCap)} tUSD8 used` : `up to ${fmt(chainPolicy?.dailyCap ?? policy.dailyCap)} tUSD8`}</dd></div>
+          <div><dt>{status === "revoked" && countdown !== "expired" ? "Would have expired in" : "Expires in"}</dt><dd aria-live="off">{countdown ?? "…"}</dd></div>
           {policy.sessionKey && <div><dt>Agent key</dt><dd>{data.demo ? <code>{short(policy.sessionKey)}</code> : <a href={addrUrl(policy.sessionKey)} target="_blank" rel="noreferrer"><code>{short(policy.sessionKey)}</code></a>}</dd></div>}
         </dl>
         <div className="actions">
@@ -150,7 +155,7 @@ export function Dashboard({ initial }: { initial: NettData }) {
             </button>
           ) : (
             <>
-              <button type="button" className="danger" disabled={!canWrite || writing || revoked} onClick={() => act("revoke")}>Revoke agent</button>
+              <button type="button" className="danger" disabled={!canWrite || writing || status === "revoked"} onClick={() => act("revoke")}>Revoke agent</button>
               <button type="button" className="secondary" disabled={!canWrite || writing} onClick={() => act("renew")}>Renew 24 h</button>
               <button type="button" className="ghost" onClick={() => disconnect()}>Disconnect {address?.slice(0, 6)}…</button>
             </>
