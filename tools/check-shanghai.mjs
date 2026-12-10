@@ -23,6 +23,13 @@ function findBad(hex) {
   const end = metaLen < code.length ? code.length - metaLen : code.length;
   const bad = [];
   for (let i = 0; i < end; i++) {
+    // A contract that deploys another (`new X()`) carries its own runtime's CBOR metadata
+    // mid-code: {ipfs, solc} map, 51 bytes, then its 2-byte length 0x0033. Skip it.
+    if (code[i] === 0xa2 && code.subarray(i + 1, i + 8).toString("hex") === "64697066735822" &&
+        i + 53 <= code.length && code.readUInt16BE(i + 51) === 51) {
+      i += 52;
+      continue;
+    }
     const op = code[i];
     if (CANCUN_ONLY[op]) bad.push(`${CANCUN_ONLY[op]} at byte ${i}`);
     if (op >= 0x60 && op <= 0x7f) i += op - 0x5f;

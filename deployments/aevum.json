@@ -1,0 +1,21 @@
+{
+  "abis": "deployments/abi",
+  "addresses": {
+    "businessRegistry": "0x7cDb0417aceC63B8b40B9Bd5aB1dD33Dc2B4bE51",
+    "clearingHouse": "0xBA05edA6d7209B726D532918F1cF09b036A4A24E",
+    "entryPoint": "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
+    "invoiceBook": "0xAC0F2FD3E6f5e149a85472Ea9AeD04d9b86b6347",
+    "nettAccountFactory": "0x42A6f619D5cC26612D8883D29f6A8B420c2bc7b3",
+    "nettAccountImplementation": "0x96A0dDA2C7e974B8C14Dc07179b7414885306840",
+    "token": "0x456569838f1d43009A91ebA4263147Afd7233483"
+  },
+  "chainId": 44005,
+  "deployBlock": 5333297,
+  "txHashes": {
+    "BusinessRegistry": "0x4c8c02ff7a8900735716c10ed154f0b843b7653a963d163c7933ff0497c28d2e",
+    "ClearingHouse": "0x7941e0660332ebba9a4cd7d98de4e3d17f78329c1b945f054a011910194343f2",
+    "NettAccountFactory": "0x59cce3bc9838f1e0017fb68290e716b364eca6d9f3a58aa0ba2a8325adb0ec23"
+  },
+  "deployer": "0x331abd56558a0e45FFEB0c89d7f27c008639363f",
+  "explorer": "https://explorer-test.qday.info"
+}
