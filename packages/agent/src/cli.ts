@@ -429,7 +429,7 @@ async function cmdAttack(log: RunLog) {
 }
 
 // ---------- revoke (T5) ----------
-/** Nonce key for the pre-signed op, so the owner's revoke (key 0) does not use up its nonce. */
+/** Nonce key for the pre-signed op, so the owner's revoke (on the owner's own nonce lane) does not use up its nonce. */
 const REPLAY_NONCE_KEY = 0x5e55n;
 
 async function cmdRevoke(log: RunLog) {

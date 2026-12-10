@@ -88,7 +88,7 @@ return ERC4337Utils.packValidationData(true, 0, s.validUntil);
 
 ## 7. Session-signature format
 
-Both paths sign the EIP-191 personal-sign of the EntryPoint `userOpHash` and send the plain 65-byte ECDSA signature; the contract recovers the signer and checks it against the owner and the session key. Nonce key is 0, except the `revoke` demo's pre-signed op, which uses its own key (`0x5e55`, EntryPoint 2D nonces) so the owner's revoke op does not use up its nonce. `callData` is `execute(address,uint256,bytes)` (selector `0xb61d27f6`).
+Both paths sign the EIP-191 personal-sign of the EntryPoint `userOpHash` and send the plain 65-byte ECDSA signature; the contract recovers the signer and checks it against the owner and the session key. The `revoke` demo's pre-signed op uses its own nonce key (`0x5e55`, EntryPoint 2D nonces), a different lane from the owner's own ops, so the owner's revoke op does not use up its nonce. `callData` is `execute(address,uint256,bytes)` (selector `0xb61d27f6`).
 
 ```ts
 // packages/agent/src/userop.ts

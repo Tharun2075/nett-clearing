@@ -106,7 +106,7 @@ Deployer: `0x331abd56558a0e45FFEB0c89d7f27c008639363f`. The ABIs are in `deploym
 Prerequisites: Node 22 or newer, pnpm 10.8.1, Foundry. Foundry installs to `~/.foundry/bin`, which is often missing from `PATH` in non-login shells. If `forge: command not found`, run `export PATH="$HOME/.foundry/bin:$PATH"`.
 
 ```bash
-git clone --recurse-submodules https://github.com/Tharun2075/nett-clearing && cd nett   # forge-std and OpenZeppelin are submodules
+git clone --recurse-submodules https://github.com/Tharun2075/nett-clearing && cd nett-clearing   # forge-std and OpenZeppelin are submodules
 make install        # submodules (forge-std, OpenZeppelin) + pnpm install
 make test           # 65 unit tests, no network
 make test-fork      # 2 tests against live Aevum state and the real tUSD8
