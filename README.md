@@ -31,7 +31,7 @@ Details and the test that proves each row: [docs/SAFETY.md](docs/SAFETY.md).
 ## Live demo
 
 - Settlement transaction: <!-- DEMO-TX --> [0x21909c7b...cbd3b3](https://explorer-test.qday.info/tx/0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3) (one session-key UserOp settles 2.40 of invoices with 0.40 moved)
-- Live app: <!-- LIVE-URL --> Live page: coming
+- Live app: <!-- LIVE-URL --> https://nett-clearing.vercel.app (read-only, no wallet needed)
 - Watch video: <!-- WATCH-URL --> Walkthrough: coming
 
 All contracts below are live on Aevum testnet. The web app falls back to a labelled DEMO fixture when no run receipt exists.

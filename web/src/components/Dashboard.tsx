@@ -12,7 +12,7 @@ import {
 const ATTACK_WORDS: Record<string, { title: string; plain: string }> = {
   WrongTarget: { title: "Pay a stranger", plain: "The agent tried to send tUSD8 straight to another address. Its key may only call the clearing contract, so the chain said no." },
   CapExceeded: { title: "Take too much", plain: "The agent tried to approve a payment above its 0.50 limit. The limit is checked before any money can move." },
-  SessionRevoked: { title: "Use a revoked key", plain: "After the owner pulled the permission, the agent signed a new settle order. The account refused it." },
+  SessionRevoked: { title: "Use a revoked key", plain: "After the owner pulled the permission, the agent replayed a settle order it had signed before. The account refused it." },
 };
 
 function Hash({ label, value, demo, kind = "tx" }: { label: string; value?: string; demo: boolean; kind?: "tx" | "op" }) {
