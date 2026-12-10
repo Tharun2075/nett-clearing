@@ -2,6 +2,8 @@
 
 **Nett settles what businesses owe each other, and moves only the difference, with an agent that holds a key it cannot misuse.**
 
+[Watch the 1:45 demo](https://youtu.be/MJkzdUa5WSM) · [Live app](https://nett-clearing.vercel.app) · [Settlement tx on the Aevum explorer](https://explorer-test.qday.info/tx/0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3)
+
 Nett is a multilateral netting agent for small businesses on the Aevum testnet (chain 44005). It reads signed invoices from a shared on-chain book, finds closed loops of debt, and settles each loop in one transaction. The agent signs with a session key that the business owner can only ever give a narrow, capped, revocable right: "call `settle` on the ClearingHouse, up to this amount".
 
 ## The problem
@@ -67,7 +69,7 @@ To reproduce:
 
 - Settlement transaction: <!-- DEMO-TX --> [0x21909c7b...cbd3b3](https://explorer-test.qday.info/tx/0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3) (one session-key UserOp settles 2.40 of invoices with 0.40 moved)
 - Live app: <!-- LIVE-URL --> https://nett-clearing.vercel.app (read-only, no wallet needed)
-- Watch video: <!-- WATCH-URL --> Walkthrough: coming
+- Watch video: <!-- WATCH-URL --> [Walkthrough on YouTube (1:45)](https://youtu.be/MJkzdUa5WSM)
 
 All contracts below are live on Aevum testnet. The web app falls back to a labelled DEMO fixture when no run receipt exists.
 

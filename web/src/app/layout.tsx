@@ -25,6 +25,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/" className="brand" aria-label="Nett home">Nett</Link>
             <nav aria-label="Main">
               <Link href="/docs">Docs</Link>
+              <a href="https://youtu.be/MJkzdUa5WSM" target="_blank" rel="noreferrer">Video</a>
+              <a href="https://github.com/Tharun2075/nett-clearing" target="_blank" rel="noreferrer">Code</a>
               <ThemeToggle />
             </nav>
           </header>
