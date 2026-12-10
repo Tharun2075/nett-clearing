@@ -70,6 +70,12 @@ To reproduce:
 - Settlement transaction: <!-- DEMO-TX --> [0x21909c7b...cbd3b3](https://explorer-test.qday.info/tx/0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3) (one session-key UserOp settles 2.40 of invoices with 0.40 moved)
 - Live app: <!-- LIVE-URL --> https://nett-clearing.vercel.app (read-only, no wallet needed)
 - Watch video: <!-- WATCH-URL --> [Walkthrough on YouTube (1:45)](https://youtu.be/MJkzdUa5WSM)
+  - [0:00](https://youtu.be/MJkzdUa5WSM?t=0) Three invoices in a circle
+  - [0:24](https://youtu.be/MJkzdUa5WSM?t=24) One payment: 0.40 moves, not 2.40
+  - [0:38](https://youtu.be/MJkzdUa5WSM?t=38) Agent run and on-chain receipt ([settle tx](https://explorer-test.qday.info/tx/0x21909c7b6108baaa551eb24c26b3614ecbe07db14e33d5ca4b5b3ecfb4cbd3b3))
+  - [0:58](https://youtu.be/MJkzdUa5WSM?t=58) Proof on Maya's phone, no wallet
+  - [1:10](https://youtu.be/MJkzdUa5WSM?t=70) Blocked moves and a revoked key (attack txs in the table above)
+  - [1:26](https://youtu.be/MJkzdUa5WSM?t=86) Repo, tests and the settled circle
 
 All contracts below are live on Aevum testnet. The web app falls back to a labelled DEMO fixture when no run receipt exists.
 
